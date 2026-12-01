@@ -348,16 +348,21 @@ fun WealthScreen(
                         )
                         if (stats != null) {
                             val gain = account.balance - stats.netContrib
+                            val gainSign = if (gain >= 0) "+" else "−"
+                            val realizedText = realized?.let {
+                                String.format(Locale.FRANCE, " · rendement constaté ≈ %.1f %%/an", it)
+                            } ?: ""
+                            val statsText = "Versements nets : ${stats.netContrib.format(currency)} · $gainSign${kotlin.math.abs(gain).format(currency)}$realizedText"
+                            val rateText = String.format(Locale.FRANCE, "%.1f", rateUsed)
+                            val sourceText = if (realized != null) " = rendement constaté" else " = taux du compte"
+                            val projText = "Projection : 5 ans ≈ ${projected5.format(currency)} · 10 ans ≈ ${projected10.format(currency)} (${monthly.format(currency)}/mois, taux retenu $rateText %/an$sourceText)"
                             Text(
-                                text = "Versements nets : ${stats.netContrib.format(currency)} · ${if (gain >= 0) "+" else "−"}${kotlin.math.abs(gain).format(currency)}" +
-                                    (realized?.let { " · rendement constaté ≈ ${String.format(Locale.FRANCE, "%.1f", it)} %/an" } ?: ""),
+                                text = statsText,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (gain >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                             )
                             Text(
-                                text = "Projection : 5 ans ≈ ${projected5.format(currency)} · 10 ans ≈ ${projected10.format(currency)} " +
-                                    "(${monthly.format(currency)}/mois, taux retenu ${String.format(Locale.FRANCE, "%.1f", rateUsed)} %/an" +
-                                    if (realized != null) " = rendement constaté" else " = taux du compte") + ")",
+                                text = projText,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
