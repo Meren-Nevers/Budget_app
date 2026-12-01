@@ -59,6 +59,7 @@ import com.merennevers.budget.ui.components.charts.RingProgress
 import com.merennevers.budget.ui.components.charts.TrendLine
 import com.merennevers.budget.ui.theme.colorFromHex
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
@@ -68,13 +69,25 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
 import javax.inject.Inject
+
+data class AccountStats(
+    val netContrib: Cents = 0L,
+    val monthsSinceFirst: Int = 0,
+    val avgMonthly3: Cents = 0L,
+) {
+    fun realizedReturnPct(currentBalance: Cents): Double? {
+        if (netContrib <= 0 || monthsSinceFirst <= 0) return null
+        val gain = currentBalance - netContrib
+        return (gain.toDouble() / netContrib.toDouble()) * 12.0 / monthsSinceFirst.toDouble() * 100.0
+    }
+}
 
 data class WealthUiState(
     val currency: String = "EUR",
     val total: Cents = 0L,
     val accounts: List<AccountEntity> = emptyList(),
+    val stats: Map<Long, AccountStats> = emptyMap(),
     val history: List<Float> = emptyList(),
     val historyLabels: List<String> = emptyList(),
     val avgMonthlySavings: Cents = 0L,
@@ -112,6 +125,42 @@ class WealthViewModel @Inject constructor(
                     colorHex = colorForType(type),
                 )
             )
+        }
+    }
+
+    fun updateAccount(
+        account: AccountEntity,
+        name: String,
+        type: AccountType,
+        balance: Cents,
+        ratePct: Double,
+        goalTarget: Long?,
+        deadlineEpochDay: Long?,
+    ) {
+        viewModelScope.launch {
+            repo.updateAccount(
+                account.copy(
+                    name = name,
+                    type = type,
+                    balance = balance,
+                    annualRatePct = ratePct,
+                    goalTarget = goalTarget,
+                    goalDeadlineEpochDay = deadlineEpochDay,
+                    icon = iconForType(type),
+                    colorHex = colorForType(type),
+                )
+            )
+        }
+    }
+
+    fun movement(pid: Long, accountId: Long, amount: Cents, mode: MovementMode) {
+        viewModelScope.launch {
+            when (mode) {
+                MovementMode.DEPOSIT -> repo.addMovement(pid, accountId, amount, deposit = true, note = "Versement")
+                MovementMode.WITHDRAW -> repo.addMovement(pid, accountId, amount, deposit = false, note = "Retrait")
+                MovementMode.ADJUST_PLUS -> repo.adjustAccount(accountId, amount)
+                MovementMode.ADJUST_MINUS -> repo.adjustAccount(accountId, -amount)
+            }
         }
     }
 
@@ -167,7 +216,20 @@ class WealthViewModel @Inject constructor(
                 contributionsByMonth.map { it.second }.average().toLong()
             } else 0L
 
-            WealthUiState(currency, total, accounts, history, labels, avg)
+            val stats = mutableMapOf<Long, AccountStats>()
+            for (account in accounts) {
+                val rows = monthly.filter { it.accountId == account.id }
+                val netContrib = rows.sumOf { it.total }
+                val first = rows.minByOrNull { it.year * 12 + it.month }
+                val monthsSince = if (first != null) {
+                    ((now.year - first.year) * 12 + (now.monthValue - first.month)).coerceAtLeast(1)
+                } else 0
+                val last3 = rows.takeLast(3).map { it.total }
+                val avg3 = if (last3.isNotEmpty()) last3.average().toLong() else 0L
+                stats[account.id] = AccountStats(netContrib, monthsSince, avg3)
+            }
+
+            WealthUiState(currency, total, accounts, stats, history, labels, avg)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WealthUiState())
 }
@@ -183,6 +245,9 @@ fun WealthScreen(
     var years by remember { mutableStateOf(10f) }
     val currency = state.currency
     var showAddAccount by remember { mutableStateOf(false) }
+    var editingAccount by remember { mutableStateOf<AccountEntity?>(null) }
+    var movementAccount by remember { mutableStateOf<AccountEntity?>(null) }
+    var movementAmount by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
     var newType by remember { mutableStateOf(AccountType.LIVRET_A) }
     var newBalance by remember { mutableStateOf("") }
@@ -206,7 +271,7 @@ fun WealthScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
                     Text(text = stringResource(R.string.wealth_title), style = MaterialTheme.typography.titleLarge)
                 }
-                IconButton(onClick = { showAddAccount = true }) {
+                IconButton(onClick = { editingAccount = null; showAddAccount = true }) {
                     Icon(Icons.Default.Add, contentDescription = stringResource(R.string.common_add))
                 }
             }
@@ -238,7 +303,25 @@ fun WealthScreen(
         }
         item { SectionTitle(stringResource(R.string.wealth_goals), modifier = Modifier.padding(horizontal = 16.dp)) }
         items(state.accounts, key = { it.id }) { account ->
+            val stats = state.stats[account.id]
+            val realized = stats?.realizedReturnPct(account.balance)
+            val projected10 = BudgetMath.project(
+                account.balance,
+                stats?.avgMonthly3 ?: 0L,
+                account.annualRatePct,
+                10,
+            )
             Card(
+                onClick = {
+                    editingAccount = account
+                    newName = account.name
+                    newType = account.type
+                    newBalance = String.format(Locale.FRANCE, "%.2f", account.balance / 100.0).replace('.', ',')
+                    newRate = account.annualRatePct.toString().replace('.', ',')
+                    newGoal = account.goalTarget?.let { String.format(Locale.FRANCE, "%.2f", it / 100.0).replace('.', ',') } ?: ""
+                    newDeadline = account.goalDeadlineEpochDay?.let { LocalDate.ofEpochDay(it).toString() } ?: ""
+                    showAddAccount = true
+                },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(16.dp),
             ) {
@@ -256,6 +339,23 @@ fun WealthScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (stats != null) {
+                            val gain = account.balance - stats.netContrib
+                            Text(
+                                text = "Versements nets : ${stats.netContrib.format(currency)} · ${if (gain >= 0) "+" else "−"}${kotlin.math.abs(gain).format(currency)}" +
+                                    (realized?.let { " · rendement constaté ≈ ${String.format(Locale.FRANCE, "%.1f", it)} %/an" } ?: ""),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (gain >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                text = "Projection 10 ans ≈ ${projected10.format(currency)} (${(stats.avgMonthly3).format(currency)}/mois, ${account.annualRatePct} %/an)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = { movementAccount = account; movementAmount = "" }) {
+                            Text("Verser / Reprendre / Ajuster")
+                        }
                         if (account.goalTarget != null && account.goalTarget!! > 0) {
                             val progress = (account.balance.toFloat() / account.goalTarget!!.toFloat()).coerceIn(0f, 1f)
                             val deadline = account.goalDeadlineEpochDay?.let { LocalDate.ofEpochDay(it) }
@@ -383,8 +483,15 @@ fun WealthScreen(
                     val deadline = newDeadline.takeIf { it.isNotBlank() }?.let {
                         runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull()
                     }
-                    viewModel.addAccount(pid, newName.ifBlank { accountTypeLabel(newType) }, newType, balance, ratePct, goal, deadline)
+                    val name = newName.ifBlank { accountTypeLabel(newType) }
+                    val editing = editingAccount
+                    if (editing != null) {
+                        viewModel.updateAccount(editing, name, newType, balance, ratePct, goal, deadline)
+                    } else {
+                        viewModel.addAccount(pid, name, newType, balance, ratePct, goal, deadline)
+                    }
                     showAddAccount = false
+                    editingAccount = null
                     newName = ""
                     newBalance = ""
                     newGoal = ""
@@ -392,11 +499,57 @@ fun WealthScreen(
                 }) { Text(stringResource(R.string.common_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddAccount = false }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(onClick = { showAddAccount = false; editingAccount = null }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
+    if (movementAccount != null) {
+        val account = movementAccount!!
+        AlertDialog(
+            onDismissRequest = { movementAccount = null },
+            title = { Text(account.name) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = movementAmount,
+                        onValueChange = { movementAmount = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                        label = { Text("${stringResource(R.string.common_amount)} ($currency)") },
+                        singleLine = true,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(onClick = {
+                        val pid = profileId ?: return@TextButton
+                        val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
+                        if (amount > 0) viewModel.movement(pid, account.id, amount, MovementMode.DEPOSIT)
+                        movementAccount = null
+                    }) { Text("+ Verser sur ce compte") }
+                    TextButton(onClick = {
+                        val pid = profileId ?: return@TextButton
+                        val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
+                        if (amount > 0) viewModel.movement(pid, account.id, amount, MovementMode.WITHDRAW)
+                        movementAccount = null
+                    }) { Text("− Reprendre de ce compte") }
+                    TextButton(onClick = {
+                        val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
+                        if (amount > 0) viewModel.movement(profileId ?: return@TextButton, account.id, amount, MovementMode.ADJUST_PLUS)
+                        movementAccount = null
+                    }) { Text("Ajuster + (plus-value, ex. marchés)") }
+                    TextButton(onClick = {
+                        val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
+                        if (amount > 0) viewModel.movement(profileId ?: return@TextButton, account.id, amount, MovementMode.ADJUST_MINUS)
+                        movementAccount = null
+                    }) { Text("Ajuster − (moins-value)") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { movementAccount = null }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
 }
+
+enum class MovementMode { DEPOSIT, WITHDRAW, ADJUST_PLUS, ADJUST_MINUS }
 
 private fun accountTypeLabel(type: AccountType): String = when (type) {
     AccountType.LIVRET_A -> "Livret A"

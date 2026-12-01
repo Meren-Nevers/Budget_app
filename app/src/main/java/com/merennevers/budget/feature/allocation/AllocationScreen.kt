@@ -85,9 +85,11 @@ data class AllocationUiState(
     val incomes: List<IncomeEntity> = emptyList(),
     val charges: List<ChargeEntity> = emptyList(),
     val envelopes: List<EnvelopeEntity> = emptyList(),
+    val accounts: List<com.merennevers.budget.data.db.AccountEntity> = emptyList(),
     val plannedSavings: Cents = 0L,
     val existingAllocations: Map<Long, Cents> = emptyMap(),
     val lastMonthAllocations: Map<Long, Cents> = emptyMap(),
+    val existingPlans: Map<Long, Cents> = emptyMap(),
     val existingMonth: MonthEntity? = null,
 )
 
@@ -123,6 +125,8 @@ class AllocationViewModel @Inject constructor(
                         repo.allocations(pid!!, prev.year, prev.monthValue),
                         repo.month(pid!!, y, m),
                         flowOf(ym),
+                        repo.accounts(pid!!),
+                        repo.savingsPlans(pid!!, y, m),
                     )
                 ) { values ->
                     @Suppress("UNCHECKED_CAST")
@@ -136,9 +140,11 @@ class AllocationViewModel @Inject constructor(
                         incomes = values[1] as List<IncomeEntity>,
                         charges = values[2] as List<ChargeEntity>,
                         envelopes = values[3] as List<EnvelopeEntity>,
+                        accounts = values[8] as List<com.merennevers.budget.data.db.AccountEntity>,
                         plannedSavings = (values[6] as MonthEntity?)?.plannedSavings ?: 50000L,
                         existingAllocations = (values[4] as List<AllocationEntity>).associate { it.envelopeId to it.amount },
                         lastMonthAllocations = (values[5] as List<AllocationEntity>).associate { it.envelopeId to it.amount },
+                        existingPlans = (values[9] as List<com.merennevers.budget.data.db.SavingsPlanEntity>).associate { it.accountId to it.amount },
                         existingMonth = values[6] as MonthEntity?,
                     )
                 }
@@ -180,11 +186,13 @@ class AllocationViewModel @Inject constructor(
         chargeTotal: Cents,
         plannedSavings: Cents,
         allocations: Map<Long, Cents>,
+        plans: Map<Long, Cents>,
         onDone: () -> Unit,
     ) {
         viewModelScope.launch {
             repo.upsertMonth(MonthEntity(pid, year, month, incomeTotal, chargeTotal, plannedSavings, closed = false))
             repo.setAllocations(pid, year, month, allocations)
+            repo.setSavingsPlans(pid, year, month, plans)
             onDone()
         }
     }
@@ -214,6 +222,12 @@ fun AllocationScreen(
             state.envelopes.forEach { env -> put(env.id, state.existingAllocations[env.id] ?: env.defaultAmount) }
         }
     }
+    val planAmounts = remember(state.year, state.month, state.existingPlans, state.accounts) {
+        mutableStateMapOf<Long, Cents>().apply {
+            state.accounts.forEach { acc -> put(acc.id, state.existingPlans[acc.id] ?: 0L) }
+        }
+    }
+    val planTexts = remember(state.year, state.month) { mutableStateMapOf<Long, String>() }
 
     val incomeTotal = state.incomes.sumOf { it.amount }
     val chargeTotal = state.charges.sumOf { it.amount }
@@ -318,6 +332,37 @@ fun AllocationScreen(
                 }
             }
             TextButton(onClick = { showChargeDialog = true }) { Text("+ ${stringResource(R.string.alloc_charges)}") }
+
+            if (state.accounts.isNotEmpty()) {
+                SectionTitle(stringResource(R.string.alloc_savings))
+                state.accounts.forEach { acc ->
+                    val value = planAmounts[acc.id] ?: 0L
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(acc.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        OutlinedTextField(
+                            value = planTexts[acc.id] ?: String.format(Locale.FRANCE, "%.2f", value / 100.0).replace('.', ','),
+                            onValueChange = { raw ->
+                                val cleaned = raw.filter { it.isDigit() || it == ',' || it == '.' }.take(10)
+                                planTexts[acc.id] = cleaned
+                                cleaned.replace(',', '.').toDoubleOrNull()?.let { planAmounts[acc.id] = euros(it) }
+                            },
+                            singleLine = true,
+                            suffix = { Text(state.currency) },
+                            modifier = Modifier.width(110.dp),
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                Text(
+                    text = "Répartie : ${planAmounts.values.sum().format(state.currency)} / ${plannedSavings.format(state.currency)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
 
             if (suggestions.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.alloc_suggestions))
@@ -445,6 +490,7 @@ fun AllocationScreen(
                     chargeTotal = chargeTotal,
                     plannedSavings = plannedSavings,
                     allocations = amounts.toMap(),
+                    plans = planAmounts.toMap(),
                     onDone = onBack,
                 )
             },

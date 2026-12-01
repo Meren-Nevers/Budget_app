@@ -226,16 +226,16 @@ interface TransactionDao {
 
     @Query(
         "SELECT COALESCE(SUM(CASE WHEN type = 'EXPENSE' AND accountId IS NULL THEN amount ELSE 0 END), 0) AS expenses, " +
-            "COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS incomes, " +
-            "COALESCE(SUM(CASE WHEN accountId IS NOT NULL THEN amount ELSE 0 END), 0) AS savings " +
+            "COALESCE(SUM(CASE WHEN type = 'INCOME' AND accountId IS NULL THEN amount ELSE 0 END), 0) AS incomes, " +
+            "COALESCE(SUM(CASE WHEN accountId IS NOT NULL AND type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS savings " +
             "FROM transactions WHERE profileId = :profileId AND epochDay BETWEEN :startDay AND :endDay"
     )
     fun flowTotals(profileId: Long, startDay: Long, endDay: Long): Flow<MonthFlowTotals>
 
     @Query(
         "SELECT COALESCE(SUM(CASE WHEN type = 'EXPENSE' AND accountId IS NULL THEN amount ELSE 0 END), 0) AS expenses, " +
-            "COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS incomes, " +
-            "COALESCE(SUM(CASE WHEN accountId IS NOT NULL THEN amount ELSE 0 END), 0) AS savings " +
+            "COALESCE(SUM(CASE WHEN type = 'INCOME' AND accountId IS NULL THEN amount ELSE 0 END), 0) AS incomes, " +
+            "COALESCE(SUM(CASE WHEN accountId IS NOT NULL AND type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS savings " +
             "FROM transactions WHERE profileId = :profileId AND epochDay BETWEEN :startDay AND :endDay"
     )
     suspend fun getTotals(profileId: Long, startDay: Long, endDay: Long): MonthFlowTotals
@@ -277,8 +277,8 @@ interface TransactionDao {
         "SELECT CAST(strftime('%Y', epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
             "CAST(strftime('%m', epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
             "COALESCE(SUM(CASE WHEN type = 'EXPENSE' AND accountId IS NULL THEN amount ELSE 0 END), 0) AS expenses, " +
-            "COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS incomes, " +
-            "COALESCE(SUM(CASE WHEN accountId IS NOT NULL THEN amount ELSE 0 END), 0) AS savings " +
+            "COALESCE(SUM(CASE WHEN type = 'INCOME' AND accountId IS NULL THEN amount ELSE 0 END), 0) AS incomes, " +
+            "COALESCE(SUM(CASE WHEN accountId IS NOT NULL AND type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS savings " +
             "FROM transactions WHERE profileId = :profileId GROUP BY year, month ORDER BY year, month"
     )
     fun observeAllTotals(profileId: Long): Flow<List<MonthTotalsRow>>
@@ -295,11 +295,33 @@ interface TransactionDao {
 
     @Query(
         "SELECT accountId, CAST(strftime('%Y', epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
-            "CAST(strftime('%m', epochDay * 86400, 'unixepoch') AS INTEGER) AS month, COALESCE(SUM(amount), 0) AS total " +
+            "CAST(strftime('%m', epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
+            "COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE -amount END), 0) AS total " +
             "FROM transactions WHERE profileId = :profileId AND accountId IS NOT NULL " +
             "GROUP BY accountId, year, month ORDER BY year, month"
     )
     fun observeAccountMonthly(profileId: Long): Flow<List<AccountMonthlyRow>>
+}
+
+@Dao
+interface SavingsPlanDao {
+    @Query("SELECT * FROM savings_plans WHERE profileId = :profileId AND year = :year AND month = :month")
+    fun observe(profileId: Long, year: Int, month: Int): Flow<List<SavingsPlanEntity>>
+
+    @Query("SELECT * FROM savings_plans WHERE profileId = :profileId")
+    suspend fun allForProfile(profileId: Long): List<SavingsPlanEntity>
+
+    @Query("SELECT * FROM savings_plans")
+    suspend fun all(): List<SavingsPlanEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(plan: SavingsPlanEntity)
+
+    @Query("DELETE FROM savings_plans WHERE profileId = :profileId AND year = :year AND month = :month")
+    suspend fun deleteForMonth(profileId: Long, year: Int, month: Int)
+
+    @Query("DELETE FROM savings_plans WHERE profileId = :profileId")
+    suspend fun deleteAllForProfile(profileId: Long)
 }
 
 @Dao

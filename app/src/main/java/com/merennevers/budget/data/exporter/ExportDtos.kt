@@ -26,7 +26,11 @@ data class ExportPayload(
     val transfers: List<TransferDto> = emptyList(),
     val transactions: List<TransactionDto> = emptyList(),
     val accounts: List<AccountDto> = emptyList(),
+    val savingsPlans: List<SavingsPlanDto> = emptyList(),
 )
+
+@Serializable
+data class SavingsPlanDto(val profileId: Long, val year: Int, val month: Int, val accountId: Long, val amount: Long)
 
 @Serializable
 data class ProfileDto(

@@ -36,6 +36,7 @@ class Converters {
         AllocationEntity::class,
         TransferEntity::class,
         TransactionEntity::class,
+        SavingsPlanEntity::class,
         AccountEntity::class,
     ],
     version = 1,
@@ -52,5 +53,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun allocationDao(): AllocationDao
     abstract fun transferDao(): TransferDao
     abstract fun transactionDao(): TransactionDao
+    abstract fun savingsPlanDao(): SavingsPlanDao
     abstract fun accountDao(): AccountDao
 }

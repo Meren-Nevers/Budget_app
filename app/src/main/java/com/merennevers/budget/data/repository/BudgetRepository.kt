@@ -20,6 +20,8 @@ import com.merennevers.budget.data.db.SettingsDao
 import com.merennevers.budget.data.db.SettingsEntity
 import com.merennevers.budget.data.db.TransactionDao
 import com.merennevers.budget.data.db.TransactionEntity
+import com.merennevers.budget.data.db.TxType
+import com.merennevers.budget.data.db.PaymentMethod
 import com.merennevers.budget.data.db.TransferDao
 import com.merennevers.budget.data.db.TransferEntity
 import com.merennevers.budget.data.db.AccountEntity
@@ -154,6 +156,44 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
     fun accountMonthly(profileId: Long): Flow<List<com.merennevers.budget.data.db.AccountMonthlyRow>> =
         db.transactionDao().observeAccountMonthly(profileId)
 
+    fun savingsPlans(profileId: Long, year: Int, month: Int): Flow<List<com.merennevers.budget.data.db.SavingsPlanEntity>> =
+        db.savingsPlanDao().observe(profileId, year, month)
+
+    suspend fun setSavingsPlans(profileId: Long, year: Int, month: Int, amounts: Map<Long, Long>) {
+        db.savingsPlanDao().deleteForMonth(profileId, year, month)
+        amounts.forEach { (accountId, amount) ->
+            if (amount > 0) {
+                db.savingsPlanDao().upsert(com.merennevers.budget.data.db.SavingsPlanEntity(profileId, year, month, accountId, amount))
+            }
+        }
+    }
+
+    fun contributionsForAccount(profileId: Long, accountId: Long): Flow<Long> =
+        db.transactionDao().contributionsForAccount(profileId, accountId)
+
+    suspend fun addMovement(profileId: Long, accountId: Long, amount: Long, deposit: Boolean, note: String) {
+        db.transactionDao().insert(
+            TransactionEntity(
+                profileId = profileId,
+                epochDay = LocalDate.now().toEpochDay(),
+                amount = amount,
+                type = if (deposit) TxType.EXPENSE else TxType.INCOME,
+                accountId = accountId,
+                note = note,
+                paymentMethod = PaymentMethod.TRANSFER,
+            )
+        )
+        db.accountDao().get(accountId)?.let { account ->
+            db.accountDao().update(account.copy(balance = if (deposit) account.balance + amount else account.balance - amount))
+        }
+    }
+
+    suspend fun adjustAccount(accountId: Long, delta: Long) {
+        db.accountDao().get(accountId)?.let { account ->
+            db.accountDao().update(account.copy(balance = account.balance + delta))
+        }
+    }
+
     fun accounts(profileId: Long): Flow<List<AccountEntity>> = db.accountDao().observeAll(profileId)
 
     fun totalWealth(profileId: Long): Flow<Long> = db.accountDao().totalBalanceFlow(profileId)
@@ -174,6 +214,7 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
         db.incomeDao().deleteAllForProfile(profileId)
         db.chargeDao().deleteAllForProfile(profileId)
         db.monthDao().deleteAllForProfile(profileId)
+        db.savingsPlanDao().deleteAllForProfile(profileId)
         db.accountDao().deleteAllForProfile(profileId)
         db.profileDao().get(profileId)?.let { db.profileDao().delete(it) }
     }

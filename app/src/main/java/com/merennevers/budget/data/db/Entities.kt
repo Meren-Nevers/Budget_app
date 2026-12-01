@@ -112,6 +112,15 @@ data class TransactionEntity(
 
 enum class AccountType { LIVRET_A, LDD, PEA, ASSURANCE_VIE, IMMOBILIER, CRYPTO, AUTRE }
 
+@Entity(tableName = "savings_plans", primaryKeys = ["profileId", "year", "month", "accountId"])
+data class SavingsPlanEntity(
+    val profileId: Long,
+    val year: Int,
+    val month: Int,
+    val accountId: Long,
+    val amount: Long,
+)
+
 @Entity(tableName = "accounts")
 data class AccountEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

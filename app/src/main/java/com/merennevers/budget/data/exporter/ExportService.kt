@@ -64,6 +64,7 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
             transfers = db.transferDao().all().filter { it.profileId in ids }.map { it.toDto() },
             transactions = db.transactionDao().all().filter { it.profileId in ids }.map { it.toDto() },
             accounts = db.accountDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            savingsPlans = db.savingsPlanDao().all().filter { it.profileId in ids }.map { it.toDto() },
         )
         val payloadJson = json.encodeToString(payload)
         val checksum = Checksum.sha256Hex(payloadJson)
@@ -199,6 +200,11 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
             )
             importedTransactions++
         }
+        for (sp in payload.savingsPlans) {
+            val pid = profileIdMap[sp.profileId] ?: continue
+            val accId = accountIdMap[sp.profileId to sp.accountId] ?: continue
+            db.savingsPlanDao().upsert(com.merennevers.budget.data.db.SavingsPlanEntity(pid, sp.year, sp.month, accId, sp.amount))
+        }
         for (s in payload.settings) {
             val pid = profileIdMap[s.profileId] ?: continue
             db.settingsDao().upsert(
@@ -249,4 +255,5 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
     private fun TransferEntity.toDto() = TransferDto(profileId, epochDay, fromEnvelopeId, toEnvelopeId, amount, note)
     private fun TransactionEntity.toDto() = TransactionDto(profileId, epochDay, amount, type.name, envelopeId, accountId, note, paymentMethod.name, recurring, attachmentUri)
     private fun AccountEntity.toDto() = AccountDto(id, profileId, type.name, name, balance, annualRatePct, goalTarget, goalDeadlineEpochDay, icon, colorHex)
+    private fun com.merennevers.budget.data.db.SavingsPlanEntity.toDto() = SavingsPlanDto(profileId, year, month, accountId, amount)
 }
