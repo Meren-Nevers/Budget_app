@@ -50,7 +50,11 @@ class QuickAddWidget : GlanceAppWidget() {
             if (pid == null) {
                 WidgetData(remainingLabel = "—", currency = "EUR")
             } else {
-                System.loadLibrary("sqlcipher")
+                try {
+                    System.loadLibrary("sqlcipher")
+                } catch (t: Throwable) {
+                    com.getkeepsafe.relinker.ReLinker.loadLibrary(context, "sqlcipher")
+                }
                 val crypto = CryptoManager(context)
                 val passphrase = crypto.getOrCreateDbPassphrase()
                 val db = Room.databaseBuilder(context, AppDatabase::class.java, "budget.db")
