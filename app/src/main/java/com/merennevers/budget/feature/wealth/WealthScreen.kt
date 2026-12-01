@@ -60,6 +60,7 @@ import com.merennevers.budget.ui.components.charts.TrendLine
 import com.merennevers.budget.ui.theme.colorFromHex
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
