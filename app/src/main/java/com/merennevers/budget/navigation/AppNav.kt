@@ -1,8 +1,8 @@
 package com.merennevers.budget.navigation
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -98,41 +98,41 @@ fun AppNav(
 
     Scaffold(
         bottomBar = {
-            BottomAppBar {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
-                val isTab = currentRoute in listOf(Routes.HOME, Routes.ANALYSIS, Routes.MORE)
-                NavigationBarItem(
-                    selected = currentRoute == Routes.HOME,
-                    onClick = { navController.navigate(Routes.HOME) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
-                    icon = { Icon(Icons.Default.Home, contentDescription = stringResource(R.string.tab_home)) },
-                    label = { Text(stringResource(R.string.tab_home)) },
-                )
-                NavigationBarItem(
-                    selected = currentRoute == Routes.ANALYSIS,
-                    onClick = { navController.navigate(Routes.ANALYSIS) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
-                    icon = { Icon(Icons.Default.Analytics, contentDescription = stringResource(R.string.tab_analysis)) },
-                    label = { Text(stringResource(R.string.tab_analysis)) },
-                )
-                Box(modifier = Modifier.weight(1f))
-                NavigationBarItem(
-                    selected = currentRoute == Routes.MORE,
-                    onClick = { navController.navigate(Routes.MORE) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
-                    icon = { Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.tab_more)) },
-                    label = { Text(stringResource(R.string.tab_more)) },
-                )
-            }
+            BottomAppBar(
+                actions = {
+                    val navBackStackEntry by navController.currentBackStackEntryAsState()
+                    val currentRoute = navBackStackEntry?.destination?.route
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.HOME,
+                        onClick = { navController.navigate(Routes.HOME) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
+                        icon = { Icon(Icons.Default.Home, contentDescription = stringResource(R.string.tab_home)) },
+                        label = { Text(stringResource(R.string.tab_home)) },
+                    )
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.ANALYSIS,
+                        onClick = { navController.navigate(Routes.ANALYSIS) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
+                        icon = { Icon(Icons.Default.Analytics, contentDescription = stringResource(R.string.tab_analysis)) },
+                        label = { Text(stringResource(R.string.tab_analysis)) },
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.MORE,
+                        onClick = { navController.navigate(Routes.MORE) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
+                        icon = { Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.tab_more)) },
+                        label = { Text(stringResource(R.string.tab_more)) },
+                    )
+                },
+                floatingActionButton = {
+                    FloatingActionButton(
+                        onClick = { navController.navigate(Routes.QUICK_ADD) },
+                        shape = CircleShape,
+                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.quick_add), modifier = Modifier.size(32.dp))
+                    }
+                },
+            )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navController.navigate(Routes.QUICK_ADD) },
-                shape = CircleShape,
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.quick_add), modifier = Modifier.size(32.dp))
-            }
-        },
-        floatingActionButtonPosition = androidx.compose.material3.FabPosition.Center,
     ) { innerPadding ->
         NavHost(
             navController = navController,

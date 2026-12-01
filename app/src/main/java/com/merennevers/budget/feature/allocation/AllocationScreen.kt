@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -23,6 +26,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,6 +74,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToLong
 import javax.inject.Inject
 
 data class AllocationUiState(
@@ -94,37 +100,64 @@ class AllocationViewModel @Inject constructor(
     val profileId: StateFlow<Long?> = prefs.activeProfileId
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val selectedMonth: MutableStateFlow<Pair<Int, Int>> = MutableStateFlow(
+        LocalDate.now().let { it.year to it.monthValue }
+    )
+
     val uiState: StateFlow<AllocationUiState> = profileId.flatMapLatest { pid ->
         if (pid == null) flowOf(AllocationUiState())
-        else {
-            val now = LocalDate.now()
-            val prev = now.minusMonths(1)
-            combine(
-                prefs.currency,
-                repo.incomes(pid, now.year, now.monthValue),
-                repo.charges(pid),
-                repo.activeEnvelopes(pid),
-                repo.allocations(pid, now.year, now.monthValue),
-                repo.allocations(pid, prev.year, prev.monthValue),
-                repo.month(pid, now.year, now.monthValue),
-            ) { values ->
-                @Suppress("UNCHECKED_CAST")
-                AllocationUiState(
-                    currency = values[0] as String,
-                    monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + now.year,
-                    year = now.year,
-                    month = now.monthValue,
-                    incomes = values[1] as List<IncomeEntity>,
-                    charges = values[2] as List<ChargeEntity>,
-                    envelopes = values[3] as List<EnvelopeEntity>,
-                    plannedSavings = (values[6] as MonthEntity?)?.plannedSavings ?: 50000L,
-                    existingAllocations = (values[4] as List<AllocationEntity>).associate { it.envelopeId to it.amount },
-                    lastMonthAllocations = (values[5] as List<AllocationEntity>).associate { it.envelopeId to it.amount },
-                    existingMonth = values[6] as MonthEntity?,
-                )
+        else combine(
+            prefs.currency,
+            selectedMonth,
+        ) { c, ym -> c to ym }
+            .flatMapLatest { (currency, ym) ->
+                val (y, m) = ym
+                val prev = LocalDate.of(y, m, 1).minusMonths(1)
+                combine(
+                    listOf(
+                        flowOf(currency),
+                        repo.incomes(pid!!, y, m),
+                        repo.charges(pid!!),
+                        repo.activeEnvelopes(pid!!),
+                        repo.allocations(pid!!, y, m),
+                        repo.allocations(pid!!, prev.year, prev.monthValue),
+                        repo.month(pid!!, y, m),
+                        flowOf(ym),
+                    )
+                ) { values ->
+                    @Suppress("UNCHECKED_CAST")
+                    val (cy, cm) = values[7] as Pair<Int, Int>
+                    AllocationUiState(
+                        currency = values[0] as String,
+                        monthLabel = LocalDate.of(cy, cm, 1).month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + cy,
+                        year = cy,
+                        month = cm,
+                        incomes = values[1] as List<IncomeEntity>,
+                        charges = values[2] as List<ChargeEntity>,
+                        envelopes = values[3] as List<EnvelopeEntity>,
+                        plannedSavings = (values[6] as MonthEntity?)?.plannedSavings ?: 50000L,
+                        existingAllocations = (values[4] as List<AllocationEntity>).associate { it.envelopeId to it.amount },
+                        lastMonthAllocations = (values[5] as List<AllocationEntity>).associate { it.envelopeId to it.amount },
+                        existingMonth = values[6] as MonthEntity?,
+                    )
+                }
             }
-        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AllocationUiState())
+
+    fun previousMonth() {
+        val (y, m) = selectedMonth.value
+        val d = LocalDate.of(y, m, 1).minusMonths(1)
+        selectedMonth.value = d.year to d.monthValue
+    }
+
+    fun nextMonth() {
+        val (y, m) = selectedMonth.value
+        val d = LocalDate.of(y, m, 1).plusMonths(1)
+        val limit = LocalDate.now().plusMonths(12)
+        if (d.year < limit.year || (d.year == limit.year && d.monthValue <= limit.monthValue)) {
+            selectedMonth.value = d.year to d.monthValue
+        }
+    }
 
     fun addIncome(pid: Long, year: Int, month: Int, label: String, amount: Cents) {
         viewModelScope.launch { repo.addIncome(IncomeEntity(profileId = pid, year = year, month = month, label = label, amount = amount)) }
@@ -164,6 +197,8 @@ fun AllocationScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profileId by viewModel.profileId.collectAsStateWithLifecycle()
+    var percentMode by remember { mutableStateOf(false) }
+    val textAmounts = remember(state.year, state.month) { mutableStateMapOf<Long, String>() }
     var savingsText by remember(state.year, state.month) { mutableStateOf((state.plannedSavings / 100.0).toString().replace('.', ',')) }
     var showIncomeDialog by remember { mutableStateOf(false) }
     var showChargeDialog by remember { mutableStateOf(false) }
@@ -200,7 +235,16 @@ fun AllocationScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
-                Text(text = "${stringResource(R.string.alloc_title)} — ${state.monthLabel}", style = MaterialTheme.typography.titleLarge)
+                Text(text = stringResource(R.string.alloc_title), style = MaterialTheme.typography.titleLarge)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { viewModel.previousMonth() }) {
+                    Icon(Icons.Default.ChevronLeft, contentDescription = null)
+                }
+                Text(text = state.monthLabel, style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { viewModel.nextMonth() }) {
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
             }
         }
 
@@ -283,7 +327,25 @@ fun AllocationScreen(
                 )
             }
 
-            SectionTitle(stringResource(R.string.home_budgets))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SectionTitle(stringResource(R.string.home_budgets), modifier = Modifier.weight(1f))
+                SingleChoiceSegmentedButtonRow {
+                    SegmentedButton(
+                        selected = !percentMode,
+                        onClick = { percentMode = false; textAmounts.clear() },
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text(state.currency) }
+                    SegmentedButton(
+                        selected = percentMode,
+                        onClick = { percentMode = true; textAmounts.clear() },
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text("%") }
+                }
+            }
             state.envelopes.forEach { env ->
                 val value = amounts[env.id] ?: 0L
                 val maxSlider = maxOf(100000f, (remaining + value).toFloat() * 1.2f, (state.lastMonthAllocations[env.id] ?: 0L).toFloat() * 1.5f)
@@ -303,7 +365,29 @@ fun AllocationScreen(
                                 EnvelopeIcon(env.icon, env.colorHex, 32)
                                 Text(env.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
                             }
-                            Text(value.format(state.currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            OutlinedTextField(
+                                value = textAmounts[env.id] ?: if (percentMode) {
+                                    if (remaining > 0) String.format(Locale.FRANCE, "%.1f", value * 100.0 / remaining).replace('.', ',') else "0"
+                                } else {
+                                    String.format(Locale.FRANCE, "%.2f", value / 100.0).replace('.', ',')
+                                },
+                                onValueChange = { raw ->
+                                    val cleaned = raw.filter { it.isDigit() || it == ',' || it == '.' }.take(10)
+                                    textAmounts[env.id] = cleaned
+                                    val parsed = cleaned.replace(',', '.').toDoubleOrNull()
+                                    if (parsed != null && parsed >= 0) {
+                                        amounts[env.id] = if (percentMode) {
+                                            if (remaining > 0) (parsed / 100.0 * remaining).roundToLong().coerceIn(0L, remaining) else 0L
+                                        } else {
+                                            euros(parsed)
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                suffix = { Text(if (percentMode) "%" else state.currency) },
+                                modifier = Modifier.width(110.dp),
+                                textStyle = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                         val last = state.lastMonthAllocations[env.id]
                         if (last != null && last != value) {
@@ -313,12 +397,28 @@ fun AllocationScreen(
                                 color = MaterialTheme.colorScheme.secondary,
                             )
                         }
-                        Slider(
-                            value = value.toFloat().coerceIn(0f, maxSlider),
-                            onValueChange = { amounts[env.id] = (it / 500f).toInt() * 500L },
-                            valueRange = 0f..maxSlider,
-                            steps = 199,
-                        )
+                        if (percentMode) {
+                            val pct = if (remaining > 0) value * 100f / remaining else 0f
+                            Slider(
+                                value = pct.coerceIn(0f, 100f),
+                                onValueChange = {
+                                    amounts[env.id] = if (remaining > 0) (it / 100f * remaining).roundToLong() else 0L
+                                    textAmounts.remove(env.id)
+                                },
+                                valueRange = 0f..100f,
+                                steps = 99,
+                            )
+                        } else {
+                            Slider(
+                                value = value.toFloat().coerceIn(0f, maxSlider),
+                                onValueChange = {
+                                    amounts[env.id] = (it / 500f).toInt() * 500L
+                                    textAmounts.remove(env.id)
+                                },
+                                valueRange = 0f..maxSlider,
+                                steps = 199,
+                            )
+                        }
                     }
                 }
             }

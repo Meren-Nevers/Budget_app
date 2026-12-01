@@ -3,13 +3,18 @@ package com.merennevers.budget.ui.components.charts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -198,40 +203,72 @@ fun Waterfall(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StackedAreas(
+fun StackedBars(
     series: Map<String, List<Float>>,
     colors: List<Color>,
+    labels: List<String>,
     modifier: Modifier = Modifier,
-    height: Int = 160,
+    height: Int = 200,
 ) {
     val keys = series.keys.toList()
-    val count = series.values.firstOrNull()?.size ?: 0
-    if (count == 0) return
+    val count = labels.size.coerceAtLeast(1)
+    if (keys.isEmpty()) return
     val totals = List(count) { i -> keys.sumOf { (series[it]?.getOrNull(i) ?: 0f).toDouble() }.toFloat() }
     val max = totals.maxOrNull()?.coerceAtLeast(1f) ?: 1f
-    Canvas(modifier = modifier
-        .fillMaxWidth()
-        .height(height.dp)
-        .padding(vertical = 4.dp)) {
-        val stepX = if (count > 1) size.width / (count - 1) else size.width
-        var bottom = List(count) { size.height }
-        keys.forEachIndexed { seriesIndex, key ->
-            val values = series[key] ?: return@forEachIndexed
-            val color = colors[seriesIndex % colors.size]
-            val tops = values.mapIndexed { i, v ->
-                val h = (v / max) * size.height * 0.9f
-                val y = bottom[i] - h
-                bottom = bottom.toMutableList().also { it[i] = y }
-                y
+    Column(modifier = modifier.fillMaxWidth()) {
+        Canvas(modifier = Modifier
+            .fillMaxWidth()
+            .height(height.dp)
+            .padding(vertical = 4.dp)) {
+            val groupWidth = size.width / count
+            val barWidth = groupWidth * 0.62f
+            for (i in 0 until count) {
+                var y = size.height
+                keys.forEachIndexed { seriesIndex, key ->
+                    val v = series[key]?.getOrNull(i) ?: 0f
+                    val h = (v / max) * size.height * 0.95f
+                    if (h <= 0f) return@forEachIndexed
+                    y -= h
+                    drawRect(
+                        color = colors[seriesIndex % colors.size],
+                        topLeft = Offset(i * groupWidth + (groupWidth - barWidth) / 2f, y),
+                        size = Size(barWidth, h),
+                    )
+                }
             }
-            val path = Path().apply {
-                moveTo(0f, bottom[0])
-                tops.forEachIndexed { i, y -> lineTo(i * stepX, y) }
-                lineTo((count - 1) * stepX, bottom[count - 1])
-                close()
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            labels.forEach { label ->
+                Text(
+                    text = label.take(4),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
             }
-            drawPath(path, color.copy(alpha = 0.75f))
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            keys.forEachIndexed { seriesIndex, key ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .background(colors[seriesIndex % colors.size], CircleShape)
+                    )
+                    Text(
+                        text = key,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
         }
     }
 }

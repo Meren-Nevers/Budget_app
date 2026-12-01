@@ -52,7 +52,7 @@ import com.merennevers.budget.domain.formatPercent
 import com.merennevers.budget.ui.components.SectionTitle
 import com.merennevers.budget.ui.components.StatCard
 import com.merennevers.budget.ui.components.charts.ComparisonBars
-import com.merennevers.budget.ui.components.charts.StackedAreas
+import com.merennevers.budget.ui.components.charts.StackedBars
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -79,6 +79,7 @@ data class AnalysisUiState(
     val yearly: YearComparison? = null,
     val categoryBars: List<Triple<String, Float, Float>> = emptyList(),
     val stackedSeries: Map<String, List<Float>> = emptyMap(),
+    val stackedLabels: List<String> = emptyList(),
     val bestMonthLabel: String = "—",
     val worstMonthLabel: String = "—",
     val topIncreases: List<Pair<String, com.merennevers.budget.domain.Variance>> = emptyList(),
@@ -186,6 +187,7 @@ class AnalysisViewModel @Inject constructor(
         val last12 = allMonths.takeLast(12)
         val stacked = last12.firstOrNull()?.byCategory?.keys?.union(last12.flatMap { it.byCategory.keys })?.toList() ?: emptyList()
         val series = stacked.associateWith { cat -> last12.map { (it.byCategory[cat] ?: 0L).toFloat() } }
+        val labels12 = last12.map { LocalDate.of(it.year, it.month, 1).month.getDisplayName(TextStyle.SHORT, Locale.FRANCE) }
 
         return AnalysisUiState(
             loading = false,
@@ -199,6 +201,7 @@ class AnalysisViewModel @Inject constructor(
             yearly = yearly,
             categoryBars = catBars,
             stackedSeries = series,
+            stackedLabels = labels12,
             bestMonthLabel = label(best),
             worstMonthLabel = label(worst),
             topIncreases = movers.filter { it.second.amount > 0 },
@@ -325,8 +328,9 @@ fun AnalysisScreen(
                     .padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                StackedAreas(
+                StackedBars(
                     series = state.stackedSeries,
+                    labels = state.stackedLabels,
                     colors = listOf(
                         MaterialTheme.colorScheme.primary,
                         MaterialTheme.colorScheme.tertiary,
