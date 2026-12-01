@@ -132,7 +132,7 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
                     archived = e.archived,
                     rollover = e.rollover,
                     shared = e.shared,
-                    parentId = e.parentId?.let { envelopeIdMap[p.profileId to it] },
+                    parentId = e.parentId?.let { envelopeIdMap[e.profileId to it] },
                 )
             )
             envelopeIdMap[e.profileId to e.id] = newId
