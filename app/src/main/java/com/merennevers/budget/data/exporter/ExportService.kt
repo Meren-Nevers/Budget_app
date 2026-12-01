@@ -1,0 +1,252 @@
+package com.merennevers.budget.data.exporter
+
+import com.merennevers.budget.data.db.AccountEntity
+import com.merennevers.budget.data.db.AccountType
+import com.merennevers.budget.data.db.AllocationEntity
+import com.merennevers.budget.data.db.AppDatabase
+import com.merennevers.budget.data.db.ChargeEntity
+import com.merennevers.budget.data.db.EnvelopeEntity
+import com.merennevers.budget.data.db.IncomeEntity
+import com.merennevers.budget.data.db.MonthEntity
+import com.merennevers.budget.data.db.PaymentMethod
+import com.merennevers.budget.data.db.ProfileEntity
+import com.merennevers.budget.data.db.SettingsEntity
+import com.merennevers.budget.data.db.TransactionEntity
+import com.merennevers.budget.data.db.TransferEntity
+import com.merennevers.budget.data.db.TxType
+import com.merennevers.budget.domain.Checksum
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class MergeStrategy { MERGE, OVERWRITE, IGNORE }
+
+data class ImportPreview(
+    val profileCount: Int,
+    val monthCount: Int,
+    val operationCount: Int,
+    val checksumValid: Boolean,
+)
+
+data class ImportResult(val importedProfiles: Int, val importedTransactions: Int, val skipped: Boolean, val reason: String = "")
+
+@Singleton
+class ExportService @Inject constructor(private val db: AppDatabase) {
+
+    private val json = Json {
+        prettyPrint = false
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    suspend fun exportAll(): ExportFile = buildExport(null)
+
+    suspend fun exportProfile(profileId: Long): ExportFile = buildExport(profileId)
+
+    private suspend fun buildExport(profileId: Long?): ExportFile {
+        val profiles = if (profileId == null) {
+            db.profileDao().all()
+        } else {
+            listOfNotNull(db.profileDao().get(profileId))
+        }
+        val ids = profiles.map { it.id }.toSet()
+        val payload = ExportPayload(
+            profiles = profiles.map { it.toDto() },
+            settings = db.settingsDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            months = db.monthDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            incomes = db.incomeDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            charges = db.chargeDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            envelopes = db.envelopeDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            allocations = db.allocationDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            transfers = db.transferDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            transactions = db.transactionDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            accounts = db.accountDao().all().filter { it.profileId in ids }.map { it.toDto() },
+        )
+        val payloadJson = json.encodeToString(payload)
+        val checksum = Checksum.sha256Hex(payloadJson)
+        return ExportFile(
+            createdAtEpochMs = System.currentTimeMillis(),
+            profileCount = payload.profiles.size,
+            monthCount = payload.months.size,
+            operationCount = payload.transactions.size + payload.transfers.size,
+            checksum = checksum,
+            payload = payloadJson,
+        )
+    }
+
+    fun encodeFile(file: ExportFile): String = json.encodeToString(file)
+
+    fun decodeFile(raw: String): ExportFile = json.decodeFromString(raw)
+
+    fun preview(file: ExportFile): ImportPreview = ImportPreview(
+        profileCount = file.profileCount,
+        monthCount = file.monthCount,
+        operationCount = file.operationCount,
+        checksumValid = Checksum.verify(file.payload, file.checksum),
+    )
+
+    fun parsePayload(file: ExportFile): ExportPayload? {
+        if (!Checksum.verify(file.payload, file.checksum)) return null
+        return runCatching { json.decodeFromString<ExportPayload>(file.payload) }.getOrNull()
+    }
+
+    suspend fun importPayload(payload: ExportPayload, strategy: MergeStrategy): ImportResult {
+        if (strategy == MergeStrategy.IGNORE) {
+            val existing = db.profileDao().all()
+            if (existing.isNotEmpty()) return ImportResult(0, 0, skipped = true, reason = "ignore")
+        }
+        val profileIdMap = mutableMapOf<Long, Long>()
+        var importedProfiles = 0
+        for (p in payload.profiles) {
+            val existing = db.profileDao().all().firstOrNull { it.name == p.name }
+            val newId = if (strategy == MergeStrategy.OVERWRITE && existing != null) {
+                deleteProfileData(existing.id)
+                existing.id
+            } else {
+                db.profileDao().insert(
+                    ProfileEntity(
+                        name = p.name,
+                        colorSeed = p.colorSeed,
+                        currency = p.currency,
+                        createdAt = p.createdAt,
+                    )
+                )
+            }
+            profileIdMap[p.id] = newId
+            importedProfiles++
+        }
+        val envelopeIdMap = mutableMapOf<Pair<Long, Long>, Long>()
+        for (e in payload.envelopes) {
+            val pid = profileIdMap[e.profileId] ?: continue
+            val newId = db.envelopeDao().insert(
+                EnvelopeEntity(
+                    profileId = pid,
+                    name = e.name,
+                    icon = e.icon,
+                    colorHex = e.colorHex,
+                    category = e.category,
+                    defaultAmount = e.defaultAmount,
+                    archived = e.archived,
+                    rollover = e.rollover,
+                    shared = e.shared,
+                    parentId = e.parentId?.let { envelopeIdMap[p.profileId to it] },
+                )
+            )
+            envelopeIdMap[e.profileId to e.id] = newId
+        }
+        val accountIdMap = mutableMapOf<Pair<Long, Long>, Long>()
+        for (a in payload.accounts) {
+            val pid = profileIdMap[a.profileId] ?: continue
+            val newId = db.accountDao().insert(
+                AccountEntity(
+                    profileId = pid,
+                    type = runCatching { AccountType.valueOf(a.type) }.getOrDefault(AccountType.AUTRE),
+                    name = a.name,
+                    balance = a.balance,
+                    annualRatePct = a.annualRatePct,
+                    goalTarget = a.goalTarget,
+                    goalDeadlineEpochDay = a.goalDeadlineEpochDay,
+                    icon = a.icon,
+                    colorHex = a.colorHex,
+                )
+            )
+            accountIdMap[a.profileId to a.id] = newId
+        }
+        for (m in payload.months) {
+            val pid = profileIdMap[m.profileId] ?: continue
+            db.monthDao().upsert(
+                MonthEntity(pid, m.year, m.month, m.incomeTotal, m.chargeTotal, m.plannedSavings, m.closed)
+            )
+        }
+        for (i in payload.incomes) {
+            val pid = profileIdMap[i.profileId] ?: continue
+            db.incomeDao().insert(IncomeEntity(profileId = pid, year = i.year, month = i.month, label = i.label, amount = i.amount))
+        }
+        for (c in payload.charges) {
+            val pid = profileIdMap[c.profileId] ?: continue
+            db.chargeDao().insert(ChargeEntity(profileId = pid, label = c.label, amount = c.amount, dayOfMonth = c.dayOfMonth))
+        }
+        for (a in payload.allocations) {
+            val pid = profileIdMap[a.profileId] ?: continue
+            val envId = envelopeIdMap[a.profileId to a.envelopeId] ?: continue
+            db.allocationDao().upsert(AllocationEntity(pid, a.year, a.month, envId, a.amount))
+        }
+        for (t in payload.transfers) {
+            val pid = profileIdMap[t.profileId] ?: continue
+            val from = envelopeIdMap[t.profileId to t.fromEnvelopeId] ?: continue
+            val to = envelopeIdMap[t.profileId to t.toEnvelopeId] ?: continue
+            db.transferDao().insert(TransferEntity(profileId = pid, epochDay = t.epochDay, fromEnvelopeId = from, toEnvelopeId = to, amount = t.amount, note = t.note))
+        }
+        var importedTransactions = 0
+        for (t in payload.transactions) {
+            val pid = profileIdMap[t.profileId] ?: continue
+            db.transactionDao().insert(
+                TransactionEntity(
+                    profileId = pid,
+                    epochDay = t.epochDay,
+                    amount = t.amount,
+                    type = runCatching { TxType.valueOf(t.type) }.getOrDefault(TxType.EXPENSE),
+                    envelopeId = t.envelopeId?.let { envelopeIdMap[t.profileId to it] },
+                    accountId = t.accountId?.let { accountIdMap[t.profileId to it] },
+                    note = t.note,
+                    paymentMethod = runCatching { PaymentMethod.valueOf(t.paymentMethod) }.getOrDefault(PaymentMethod.OTHER),
+                    recurring = t.recurring,
+                    attachmentUri = null,
+                )
+            )
+            importedTransactions++
+        }
+        for (s in payload.settings) {
+            val pid = profileIdMap[s.profileId] ?: continue
+            db.settingsDao().upsert(
+                SettingsEntity(pid, s.theme, s.language, s.autoBackup, s.exportDirUri)
+            )
+        }
+        return ImportResult(importedProfiles, importedTransactions, skipped = false)
+    }
+
+    private suspend fun deleteProfileData(profileId: Long) {
+        db.transactionDao().deleteAllForProfile(profileId)
+        db.transferDao().deleteAllForProfile(profileId)
+        db.allocationDao().deleteAllForProfile(profileId)
+        db.envelopeDao().deleteAllForProfile(profileId)
+        db.incomeDao().deleteAllForProfile(profileId)
+        db.chargeDao().deleteAllForProfile(profileId)
+        db.monthDao().deleteAllForProfile(profileId)
+        db.accountDao().deleteAllForProfile(profileId)
+    }
+
+    fun transactionsToCsv(transactions: List<TransactionEntity>): String {
+        val header = "date;montant;type;note;moyen_paiement;recurrent;envelope_id;account_id"
+        val formatter = DateTimeFormatter.ISO_LOCAL_DATE
+        val rows = transactions.sortedBy { it.epochDay }.map { t ->
+            val date = LocalDate.ofEpochDay(t.epochDay).format(formatter)
+            val amount = (t.amount / 100.0).toString().replace('.', ',')
+            listOf(
+                date,
+                amount,
+                t.type.name,
+                t.note.replace(';', ',').replace('\n', ' '),
+                t.paymentMethod.name,
+                if (t.recurring) "oui" else "non",
+                t.envelopeId?.toString() ?: "",
+                t.accountId?.toString() ?: "",
+            ).joinToString(";")
+        }
+        return (listOf(header) + rows).joinToString("\n") + "\n"
+    }
+
+    private fun ProfileEntity.toDto() = ProfileDto(id, name, colorSeed, currency, createdAt)
+    private fun SettingsEntity.toDto() = SettingsDto(profileId, theme, language, autoBackup, exportDirUri)
+    private fun MonthEntity.toDto() = MonthDto(profileId, year, month, incomeTotal, chargeTotal, plannedSavings, closed)
+    private fun IncomeEntity.toDto() = IncomeDto(profileId, year, month, label, amount)
+    private fun ChargeEntity.toDto() = ChargeDto(profileId, label, amount, dayOfMonth)
+    private fun EnvelopeEntity.toDto() = EnvelopeDto(id, profileId, name, icon, colorHex, category, defaultAmount, archived, rollover, shared, parentId)
+    private fun AllocationEntity.toDto() = AllocationDto(profileId, year, month, envelopeId, amount)
+    private fun TransferEntity.toDto() = TransferDto(profileId, epochDay, fromEnvelopeId, toEnvelopeId, amount, note)
+    private fun TransactionEntity.toDto() = TransactionDto(profileId, epochDay, amount, type.name, envelopeId, accountId, note, paymentMethod.name, recurring, attachmentUri)
+    private fun AccountEntity.toDto() = AccountDto(id, profileId, type.name, name, balance, annualRatePct, goalTarget, goalDeadlineEpochDay, icon, colorHex)
+}
