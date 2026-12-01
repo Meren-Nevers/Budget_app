@@ -4,6 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.merennevers.budget.feature.ThemeViewModel
 import com.merennevers.budget.navigation.AppNav
 import com.merennevers.budget.ui.theme.BudgetTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -19,7 +24,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            BudgetTheme {
+            val themeViewModel: ThemeViewModel = hiltViewModel()
+            val theme by themeViewModel.theme.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (theme) {
+                "DARK" -> true
+                "LIGHT" -> false
+                else -> systemDark
+            }
+            BudgetTheme(darkTheme = darkTheme) {
                 AppNav(openQuickAddOnStart = intent?.getBooleanExtra(EXTRA_OPEN_QUICK_ADD, false) == true)
             }
         }

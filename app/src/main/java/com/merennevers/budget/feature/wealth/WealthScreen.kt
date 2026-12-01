@@ -15,13 +15,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,10 +46,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merennevers.budget.R
 import com.merennevers.budget.data.db.AccountEntity
 import com.merennevers.budget.data.db.AccountMonthlyRow
+import com.merennevers.budget.data.db.AccountType
 import com.merennevers.budget.data.prefs.AppPreferences
 import com.merennevers.budget.data.repository.BudgetRepository
 import com.merennevers.budget.domain.BudgetMath
 import com.merennevers.budget.domain.Cents
+import com.merennevers.budget.domain.euros
 import com.merennevers.budget.domain.format
 import com.merennevers.budget.ui.components.EnvelopeIcon
 import com.merennevers.budget.ui.components.SectionTitle
@@ -76,8 +85,52 @@ class WealthViewModel @Inject constructor(
     prefs: AppPreferences,
 ) : ViewModel() {
 
-    private val profileId: StateFlow<Long?> = prefs.activeProfileId
+    val profileId: StateFlow<Long?> = prefs.activeProfileId
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun addAccount(
+        pid: Long,
+        name: String,
+        type: AccountType,
+        balance: Cents,
+        ratePct: Double,
+        goalTarget: Long?,
+        deadlineEpochDay: Long?,
+    ) {
+        viewModelScope.launch {
+            repo.addAccount(
+                AccountEntity(
+                    profileId = pid,
+                    type = type,
+                    name = name,
+                    balance = balance,
+                    annualRatePct = ratePct,
+                    goalTarget = goalTarget,
+                    goalDeadlineEpochDay = deadlineEpochDay,
+                    icon = iconForType(type),
+                    colorHex = colorForType(type),
+                )
+            )
+        }
+    }
+
+    private fun iconForType(type: AccountType): String = when (type) {
+        AccountType.LIVRET_A, AccountType.LDD -> "account_balance"
+        AccountType.PEA -> "trending_up"
+        AccountType.ASSURANCE_VIE -> "shield"
+        AccountType.IMMOBILIER -> "home"
+        AccountType.CRYPTO -> "currency_bitcoin"
+        AccountType.AUTRE -> "savings"
+    }
+
+    private fun colorForType(type: AccountType): String = when (type) {
+        AccountType.LIVRET_A, AccountType.LDD -> "#00897B"
+        AccountType.PEA -> "#3D5AFE"
+        AccountType.ASSURANCE_VIE -> "#6A1B9A"
+        AccountType.IMMOBILIER -> "#5D4037"
+        AccountType.CRYPTO -> "#F57C00"
+        AccountType.AUTRE -> "#607D8B"
+    }
 
     val uiState: StateFlow<WealthUiState> = profileId.flatMapLatest { pid ->
         if (pid == null) flowOf(WealthUiState())
@@ -124,9 +177,17 @@ fun WealthScreen(
     viewModel: WealthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val profileId by viewModel.profileId.collectAsStateWithLifecycle()
     var rate by remember { mutableStateOf(3f) }
     var years by remember { mutableStateOf(10f) }
     val currency = state.currency
+    var showAddAccount by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    var newType by remember { mutableStateOf(AccountType.LIVRET_A) }
+    var newBalance by remember { mutableStateOf("") }
+    var newRate by remember { mutableStateOf("2,4") }
+    var newGoal by remember { mutableStateOf("") }
+    var newDeadline by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -143,6 +204,9 @@ fun WealthScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
                     Text(text = stringResource(R.string.wealth_title), style = MaterialTheme.typography.titleLarge)
+                }
+                IconButton(onClick = { showAddAccount = true }) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.common_add))
                 }
             }
         }
@@ -261,4 +325,84 @@ fun WealthScreen(
             }
         }
     }
+
+    if (showAddAccount) {
+        AlertDialog(
+            onDismissRequest = { showAddAccount = false },
+            title = { Text(stringResource(R.string.common_add)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text(stringResource(R.string.common_name)) },
+                        singleLine = true,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AccountType.entries.forEach { t ->
+                            FilterChip(
+                                selected = newType == t,
+                                onClick = { newType = t },
+                                label = { Text(accountTypeLabel(t)) },
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = newBalance,
+                        onValueChange = { newBalance = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                        label = { Text("${stringResource(R.string.common_amount)} (${currency})") },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = newRate,
+                        onValueChange = { newRate = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                        label = { Text(stringResource(R.string.wealth_annual_rate) + " (%)") },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = newGoal,
+                        onValueChange = { newGoal = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                        label = { Text(stringResource(R.string.wealth_goals) + " — ${stringResource(R.string.common_amount)} (${currency})") },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = newDeadline,
+                        onValueChange = { newDeadline = it.take(10) },
+                        label = { Text("Date cible (AAAA-MM-JJ, optionnel)") },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val pid = profileId ?: return@TextButton
+                    val balance = newBalance.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
+                    val ratePct = newRate.replace(',', '.').toDoubleOrNull() ?: 0.0
+                    val goal = newGoal.replace(',', '.').toDoubleOrNull()?.let { euros(it) }
+                    val deadline = newDeadline.takeIf { it.isNotBlank() }?.let {
+                        runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull()
+                    }
+                    viewModel.addAccount(pid, newName.ifBlank { accountTypeLabel(newType) }, newType, balance, ratePct, goal, deadline)
+                    showAddAccount = false
+                    newName = ""
+                    newBalance = ""
+                    newGoal = ""
+                    newDeadline = ""
+                }) { Text(stringResource(R.string.common_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddAccount = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+}
+
+private fun accountTypeLabel(type: AccountType): String = when (type) {
+    AccountType.LIVRET_A -> "Livret A"
+    AccountType.LDD -> "LDD"
+    AccountType.PEA -> "PEA"
+    AccountType.ASSURANCE_VIE -> "Assurance-vie"
+    AccountType.IMMOBILIER -> "Immobilier"
+    AccountType.CRYPTO -> "Crypto"
+    AccountType.AUTRE -> "Autre"
 }
