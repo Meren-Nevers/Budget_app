@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -103,15 +104,18 @@ class HomeViewModel @Inject constructor(
     private val profileId: StateFlow<Long?> = prefs.activeProfileId
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val uiState: StateFlow<HomeUiState> = profileId
-        .flatMapLatest { pid ->
+    private val selectedMonth: kotlinx.coroutines.flow.MutableStateFlow<Pair<Int, Int>> =
+        kotlinx.coroutines.flow.MutableStateFlow(LocalDate.now().let { it.year to it.monthValue })
+
+    val uiState: StateFlow<HomeUiState> = kotlinx.coroutines.flow.combine(profileId, selectedMonth) { pid, ym ->
+        pid to ym
+    }
+        .flatMapLatest { (pid, ym) ->
             if (pid == null) {
                 flowOf(HomeUiState(loading = false))
             } else {
-                val now = LocalDate.now()
-                val y = now.year
-                val m = now.monthValue
-                val prev = now.minusMonths(1)
+                val (y, m) = ym
+                val prev = LocalDate.of(y, m, 1).minusMonths(1)
                 combine(
                     listOf(
                         repo.profile(pid),
@@ -182,7 +186,7 @@ class HomeViewModel @Inject constructor(
                         loading = false,
                         profileName = profile?.name ?: "",
                         currency = currency,
-                        monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + y,
+                        monthLabel = LocalDate.of(y, m, 1).month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + y,
                         monthExists = month != null,
                         incomeTotal = effectiveIncome,
                         chargeTotal = effectiveCharges,
@@ -199,6 +203,21 @@ class HomeViewModel @Inject constructor(
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
+
+    fun previousMonth() {
+        val (y, m) = selectedMonth.value
+        val d = LocalDate.of(y, m, 1).minusMonths(1)
+        selectedMonth.value = d.year to d.monthValue
+    }
+
+    fun nextMonth() {
+        val (y, m) = selectedMonth.value
+        val d = LocalDate.of(y, m, 1).plusMonths(1)
+        val limit = LocalDate.now().plusMonths(12)
+        if (d.year < limit.year || (d.year == limit.year && d.monthValue <= limit.monthValue)) {
+            selectedMonth.value = d.year to d.monthValue
+        }
+    }
 }
 
 @Composable
@@ -226,11 +245,17 @@ fun HomeScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    IconButton(onClick = { viewModel.previousMonth() }) {
+                        Icon(Icons.Default.ChevronLeft, contentDescription = null)
+                    }
                     Text(
                         text = state.monthLabel,
                         style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
+                    IconButton(onClick = { viewModel.nextMonth() }) {
+                        Icon(Icons.Default.ChevronRight, contentDescription = null)
+                    }
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Default.AccountBalanceWallet, contentDescription = null)
