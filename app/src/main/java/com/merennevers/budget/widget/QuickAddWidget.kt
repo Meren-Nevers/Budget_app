@@ -7,7 +7,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -16,11 +15,9 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -28,6 +25,8 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import androidx.compose.ui.graphics.Color
 import androidx.room.Room
 import com.merennevers.budget.MainActivity
 import com.merennevers.budget.R
@@ -85,50 +84,52 @@ data class WidgetData(val remainingLabel: String, val currency: String)
 @Composable
 private fun WidgetContent(data: WidgetData) {
     val context = LocalContext.current
-    GlanceTheme {
-        Column(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(GlanceTheme.colors.widgetBackground)
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val background = ColorProvider(Color(0xFFFFFFFF))
+    val onBackground = ColorProvider(Color(0xFF1A1D24))
+    val muted = ColorProvider(Color(0xFF5F6368))
+    val buttonBackground = ColorProvider(Color(0xFFE8EAFF))
+    val buttonForeground = ColorProvider(Color(0xFF1A3AA8))
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(background)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = context.getString(R.string.widget_remaining),
+            style = TextStyle(fontSize = 12.sp, color = muted),
+        )
+        Text(
+            text = data.remainingLabel,
+            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = onBackground),
+        )
+        Spacer(modifier = GlanceModifier.height(8.dp))
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = context.getString(R.string.widget_remaining),
-                style = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.onSurfaceVariant),
+                text = context.getString(R.string.app_name),
+                style = TextStyle(fontSize = 12.sp, color = muted),
+                modifier = GlanceModifier.padding(end = 8.dp),
             )
             Text(
-                text = data.remainingLabel,
-                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
-            )
-            Spacer(modifier = GlanceModifier.height(8.dp))
-            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = GlanceModifier.defaultWeight()) {
-                    Text(
-                        text = context.getString(R.string.app_name),
-                        style = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.onSurfaceVariant),
-                    )
-                }
-                Text(
-                    text = context.getString(R.string.widget_add_expense),
-                    modifier = GlanceModifier
-                        .background(GlanceTheme.colors.primaryContainer)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .clickable(
-                            actionStartActivity(
-                                Intent(context, MainActivity::class.java).apply {
-                                    putExtra(MainActivity.EXTRA_OPEN_QUICK_ADD, true)
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                            )
-                        ),
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = GlanceTheme.colors.onPrimaryContainer,
+                text = context.getString(R.string.widget_add_expense),
+                modifier = GlanceModifier
+                    .background(buttonBackground)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clickable(
+                        actionStartActivity(
+                            Intent(context, MainActivity::class.java).apply {
+                                putExtra(MainActivity.EXTRA_OPEN_QUICK_ADD, true)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                        )
                     ),
-                )
-            }
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = buttonForeground,
+                ),
+            )
         }
     }
 }

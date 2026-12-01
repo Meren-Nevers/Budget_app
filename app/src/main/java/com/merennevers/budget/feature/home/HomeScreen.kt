@@ -182,7 +182,7 @@ class HomeViewModel @Inject constructor(
                         loading = false,
                         profileName = profile?.name ?: "",
                         currency = currency,
-                        monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercase() } + " " + y,
+                        monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + y,
                         monthExists = month != null,
                         incomeTotal = effectiveIncome,
                         chargeTotal = effectiveCharges,

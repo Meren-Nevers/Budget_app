@@ -46,7 +46,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-class OnboardingViewModel @HiltViewModel @Inject constructor(
+@HiltViewModel
+class OnboardingViewModel @Inject constructor(
     private val repo: BudgetRepository,
     private val prefs: AppPreferences,
     private val db: AppDatabase,

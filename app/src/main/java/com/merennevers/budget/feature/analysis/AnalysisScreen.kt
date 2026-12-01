@@ -190,7 +190,7 @@ class AnalysisViewModel @Inject constructor(
         return AnalysisUiState(
             loading = false,
             currency = currency,
-            monthLabel = LocalDate.of(selYear, selMonth, 1).month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercase() } + " $selYear",
+            monthLabel = LocalDate.of(selYear, selMonth, 1).month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " $selYear",
             year = selYear,
             month = selMonth,
             allMonths = allMonths,

@@ -30,6 +30,7 @@ import com.merennevers.budget.data.db.SettingsEntity
 import com.merennevers.budget.data.prefs.AppPreferences
 import com.merennevers.budget.data.repository.BudgetRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -117,7 +118,7 @@ fun SettingsScreen(
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 OutlinedTextField(
                     value = "EUR",
-                    onValueChange = { profileId?.let { viewModel.updateCurrency(it, it.uppercase()) } },
+                    onValueChange = { profileId?.let { pid -> viewModel.updateCurrency(pid, it.uppercase(Locale.ROOT)) } },
                     label = { Text(stringResource(R.string.settings_currency)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

@@ -1,5 +1,7 @@
 package com.merennevers.budget.domain
 
+import java.util.Locale
+
 object SpokenAmountParser {
 
     private val units = mapOf(
@@ -26,7 +28,7 @@ object SpokenAmountParser {
     }
 
     fun parseCents(rawInput: String): Cents? {
-        val input = rawInput.trim().lowercase().replace('€', ' ')
+        val input = rawInput.trim().lowercase(Locale.ROOT).replace('€', ' ')
         if (input.isEmpty()) return null
 
         if (input.matches(Regex("^[\\d\\s.,]+$"))) {
@@ -102,7 +104,7 @@ object SpokenAmountParser {
     }
 
     fun phraseToLong(phrase: String): Long? {
-        val parts = phrase.lowercase().split(Regex("[\\s\\-]+")).filter { it.isNotEmpty() }.map { normalize(it) }
+        val parts = phrase.lowercase(Locale.ROOT).split(Regex("[\\s\\-]+")).filter { it.isNotEmpty() }.map { normalize(it) }
         if (parts.isEmpty()) return null
         var total = 0L
         var current = 0L

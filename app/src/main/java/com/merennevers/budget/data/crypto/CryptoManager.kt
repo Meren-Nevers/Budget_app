@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -83,5 +84,5 @@ class CryptoManager(@ApplicationContext private val context: Context) {
     }
 
     fun verifyPin(pin: String, saltHex: String, expectedHash: String): Boolean =
-        hashPin(pin, saltHex) == expectedHash.trim().lowercase()
+        hashPin(pin, saltHex) == expectedHash.trim().lowercase(Locale.ROOT)
 }

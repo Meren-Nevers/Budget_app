@@ -91,24 +91,26 @@ fun MoreScreen(
                 modifier = Modifier.padding(16.dp),
             )
         }
-        val entries = listOf(
-            stringResource(R.string.more_wealth) to Icons.Default.AccountBalanceWallet to onOpenWealth,
-            stringResource(R.string.more_budgets) to Icons.Default.Wallet to onOpenBudgets,
-            stringResource(R.string.more_transactions) to Icons.AutoMirrored.Filled.List to onOpenTransactions,
-            stringResource(R.string.more_import_export) to Icons.Default.IosShare to onOpenImportExport,
-            stringResource(R.string.more_settings) to Icons.Default.Settings to onOpenSettings,
-            stringResource(R.string.more_lock) to Icons.Default.Lock to onOpenLock,
-        )
-        items(entries) { (label, icon, action) ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = action)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(text = label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp))
+        item {
+            val entries = listOf(
+                Triple(stringResource(R.string.more_wealth), Icons.Default.AccountBalanceWallet, onOpenWealth),
+                Triple(stringResource(R.string.more_budgets), Icons.Default.Wallet, onOpenBudgets),
+                Triple(stringResource(R.string.more_transactions), Icons.AutoMirrored.Filled.List, onOpenTransactions),
+                Triple(stringResource(R.string.more_import_export), Icons.Default.IosShare, onOpenImportExport),
+                Triple(stringResource(R.string.more_settings), Icons.Default.Settings, onOpenSettings),
+                Triple(stringResource(R.string.more_lock), Icons.Default.Lock, onOpenLock),
+            )
+            entries.forEach { (label, icon, action) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = action)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(text = label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp))
+                }
             }
         }
         item {
@@ -367,7 +369,7 @@ class TransactionsViewModel @Inject constructor(
                 ) { t -> TransactionsUiState(currency = c as String, year = ym.first, month = ym.second, transactions = t[0] as List<TransactionEntity>, envelopes = env as List<EnvelopeEntity>) }
                     .map { state ->
                         val d = LocalDate.of(state.year, state.month, 1)
-                        state.copy(monthLabel = d.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercase() } + " " + d.year)
+                        state.copy(monthLabel = d.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + d.year)
                     }
             }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TransactionsUiState())

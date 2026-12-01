@@ -1,6 +1,7 @@
 package com.merennevers.budget.domain
 
 import java.security.MessageDigest
+import java.util.Locale
 
 object Checksum {
 
@@ -10,5 +11,5 @@ object Checksum {
     }
 
     fun verify(input: String, expectedHex: String): Boolean =
-        sha256Hex(input).equals(expectedHex.trim().lowercase())
+        sha256Hex(input).equals(expectedHex.trim().lowercase(Locale.ROOT))
 }

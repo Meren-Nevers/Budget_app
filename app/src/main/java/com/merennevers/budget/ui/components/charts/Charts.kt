@@ -118,7 +118,8 @@ fun TrendLine(
     fill: Boolean = true,
 ) {
     if (points.isEmpty()) return
-    val animatedPoints = points.map { animateFloatAsState(targetValue = it, animationSpec = tween(500), label = "pt").value }
+    val progress by animateFloatAsState(targetValue = 1f, animationSpec = tween(600), label = "lineProgress")
+    val animatedPoints = points.map { it * progress }
     val max = (animatedPoints.maxOrNull() ?: 1f).coerceAtLeast(1f)
     val min = (animatedPoints.minOrNull() ?: 0f)
     val range = (max - min).coerceAtLeast(1f)
@@ -205,16 +206,16 @@ fun StackedAreas(
     height: Int = 160,
 ) {
     val keys = series.keys.toList()
-    val size = series.values.firstOrNull()?.size ?: 0
-    if (size == 0) return
-    val totals = List(size) { i -> keys.sumOf { (series[it]?.getOrNull(i) ?: 0f).toDouble() }.toFloat() }
+    val count = series.values.firstOrNull()?.size ?: 0
+    if (count == 0) return
+    val totals = List(count) { i -> keys.sumOf { (series[it]?.getOrNull(i) ?: 0f).toDouble() }.toFloat() }
     val max = totals.maxOrNull()?.coerceAtLeast(1f) ?: 1f
     Canvas(modifier = modifier
         .fillMaxWidth()
         .height(height.dp)
         .padding(vertical = 4.dp)) {
-        val stepX = if (size > 1) size.width / (size - 1) else size.width
-        var bottom = List(size) { size.height }
+        val stepX = if (count > 1) size.width / (count - 1) else size.width
+        var bottom = List(count) { size.height }
         keys.forEachIndexed { seriesIndex, key ->
             val values = series[key] ?: return@forEachIndexed
             val color = colors[seriesIndex % colors.size]
@@ -227,7 +228,7 @@ fun StackedAreas(
             val path = Path().apply {
                 moveTo(0f, bottom[0])
                 tops.forEachIndexed { i, y -> lineTo(i * stepX, y) }
-                lineTo((size - 1) * stepX, bottom[size - 1])
+                lineTo((count - 1) * stepX, bottom[count - 1])
                 close()
             }
             drawPath(path, color.copy(alpha = 0.75f))

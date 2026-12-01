@@ -172,6 +172,7 @@ fun QuickAddScreen(
     var attachmentUri by remember { mutableStateOf<String?>(null) }
     var voiceError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val listenPrompt = stringResource(R.string.add_listen)
 
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -267,7 +268,7 @@ fun QuickAddScreen(
                     Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, stringResource(R.string.add_listen))
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, listenPrompt)
                     }
                 )
             }) {
@@ -359,7 +360,7 @@ fun QuickAddScreen(
                 FilterChip(
                     selected = payment == pm,
                     onClick = { payment = pm },
-                    label = { Text(pm.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                    label = { Text(pm.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercaseChar() }) },
                 )
             }
         }

@@ -111,7 +111,7 @@ class AllocationViewModel @Inject constructor(
                 @Suppress("UNCHECKED_CAST")
                 AllocationUiState(
                     currency = values[0] as String,
-                    monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercase() } + " " + now.year,
+                    monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + now.year,
                     year = now.year,
                     month = now.monthValue,
                     incomes = values[1] as List<IncomeEntity>,

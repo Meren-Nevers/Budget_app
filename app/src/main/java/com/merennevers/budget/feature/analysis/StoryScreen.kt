@@ -112,7 +112,7 @@ class StoryViewModel @Inject constructor(
 
                 StoryUiState(
                     currency = currency,
-                    monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercase() } + " " + now.year,
+                    monthLabel = now.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + now.year,
                     incomes = month?.incomeTotal ?: cur?.incomes ?: 0L,
                     charges = month?.chargeTotal ?: 0L,
                     expenses = cur?.expenses ?: 0L,
