@@ -4,6 +4,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 class Converters {
     @TypeConverter
@@ -39,11 +41,24 @@ class Converters {
         SavingsPlanEntity::class,
         AccountEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS savings_plans (" +
+                        "profileId INTEGER NOT NULL, year INTEGER NOT NULL, month INTEGER NOT NULL, " +
+                        "accountId INTEGER NOT NULL, amount INTEGER NOT NULL, " +
+                        "PRIMARY KEY(profileId, year, month, accountId))"
+                )
+            }
+        }
+    }
     abstract fun profileDao(): ProfileDao
     abstract fun settingsDao(): SettingsDao
     abstract fun monthDao(): MonthDao

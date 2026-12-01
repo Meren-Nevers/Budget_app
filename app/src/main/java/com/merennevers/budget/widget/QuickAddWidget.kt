@@ -59,6 +59,7 @@ class QuickAddWidget : GlanceAppWidget() {
                 val passphrase = crypto.getOrCreateDbPassphrase()
                 val db = Room.databaseBuilder(context, AppDatabase::class.java, "budget.db")
                     .openHelperFactory(SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8)))
+                    .addMigrations(AppDatabase.MIGRATION_1_2)
                     .build()
                 try {
                     val repo = BudgetRepository(db)

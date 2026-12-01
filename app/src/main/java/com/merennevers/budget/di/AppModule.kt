@@ -34,6 +34,7 @@ object AppModule {
         val factory = SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8))
         return Room.databaseBuilder(context, AppDatabase::class.java, DB_NAME)
             .openHelperFactory(factory)
+            .addMigrations(AppDatabase.MIGRATION_1_2)
             .fallbackToDestructiveMigration()
             .build()
     }
