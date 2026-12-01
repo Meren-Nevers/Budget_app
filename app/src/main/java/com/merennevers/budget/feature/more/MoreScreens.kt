@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -264,7 +265,23 @@ fun BudgetsScreen(
             }
         }
         if (state.envelopes.isEmpty()) {
-            item { EmptyState(stringResource(R.string.common_empty_budgets)) }
+            item {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                ) {
+                    EmptyState(stringResource(R.string.common_empty_budgets))
+                    Button(onClick = {
+                        editing = null
+                        name = ""
+                        amountText = ""
+                        archived = false
+                        showDialog = true
+                    }) {
+                        Text("+ ${stringResource(R.string.alloc_new_budget)}")
+                    }
+                }
+            }
         }
     }
 
