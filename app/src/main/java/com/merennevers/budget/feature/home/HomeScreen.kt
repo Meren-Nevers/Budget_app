@@ -251,9 +251,10 @@ fun HomeScreen(
                     color = if (state.livingLeft < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
                 val v = state.expenseVarianceVsM1
-                if (v?.percent != null) {
+                val pctText = v?.percent?.let { String.format(Locale.FRANCE, "%+.1f", it) }
+                if (pctText != null) {
                     Text(
-                        text = "${stringResource(R.string.analysis_expenses)} ${v.percent!!:+.1f} % ${stringResource(R.string.home_vs_last_month)}",
+                        text = "${stringResource(R.string.analysis_expenses)} $pctText % ${stringResource(R.string.home_vs_last_month)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (v.amount <= 0) Color(0xFF2E7D32) else Color(0xFFC62828),
                     )
