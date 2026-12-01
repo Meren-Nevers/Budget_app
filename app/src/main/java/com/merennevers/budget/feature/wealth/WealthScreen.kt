@@ -81,7 +81,7 @@ import javax.inject.Inject
 data class AccountStats(
     val netContrib: Cents = 0L,
     val monthsSinceFirst: Int = 0,
-    val avgMonthly3: Cents = 0L,
+    val avgMonthly: Cents = 0L,
 ) {
     fun realizedReturnPct(currentBalance: Cents): Double? {
         if (netContrib <= 0 || monthsSinceFirst <= 0) return null
@@ -231,9 +231,8 @@ class WealthViewModel @Inject constructor(
                 val monthsSince = if (first != null) {
                     ((now.year - first.year) * 12 + (now.monthValue - first.month)).coerceAtLeast(1)
                 } else 0
-                val last3 = rows.takeLast(3).map { it.total }
-                val avg3 = if (last3.isNotEmpty()) last3.average().toLong() else 0L
-                stats[account.id] = AccountStats(netContrib, monthsSince, avg3)
+                val avgMonthly = if (monthsSince > 0) netContrib / monthsSince else 0L
+                stats[account.id] = AccountStats(netContrib, monthsSince, avgMonthly)
             }
 
             WealthUiState(currency, total, accounts, stats, history, labels, avg)
@@ -315,12 +314,10 @@ fun WealthScreen(
         items(state.accounts, key = { it.id }) { account ->
             val stats = state.stats[account.id]
             val realized = stats?.realizedReturnPct(account.balance)
-            val projected10 = BudgetMath.project(
-                account.balance,
-                stats?.avgMonthly3 ?: 0L,
-                account.annualRatePct,
-                10,
-            )
+            val rateUsed = realized ?: account.annualRatePct
+            val monthly = stats?.avgMonthly ?: 0L
+            val projected5 = BudgetMath.project(account.balance, monthly, rateUsed, 5)
+            val projected10 = BudgetMath.project(account.balance, monthly, rateUsed, 10)
             Card(
                 onClick = {
                     editingAccount = account
@@ -358,7 +355,9 @@ fun WealthScreen(
                                 color = if (gain >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                             )
                             Text(
-                                text = "Projection 10 ans ≈ ${projected10.format(currency)} (${(stats.avgMonthly3).format(currency)}/mois, ${account.annualRatePct} %/an)",
+                                text = "Projection : 5 ans ≈ ${projected5.format(currency)} · 10 ans ≈ ${projected10.format(currency)} " +
+                                    "(${monthly.format(currency)}/mois, taux retenu ${String.format(Locale.FRANCE, "%.1f", rateUsed)} %/an" +
+                                    if (realized != null) " = rendement constaté" else " = taux du compte") + ")",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
