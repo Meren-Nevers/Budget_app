@@ -171,11 +171,11 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
     fun contributionsForAccount(profileId: Long, accountId: Long): Flow<Long> =
         db.transactionDao().contributionsForAccount(profileId, accountId)
 
-    suspend fun addMovement(profileId: Long, accountId: Long, amount: Long, deposit: Boolean, note: String) {
+    suspend fun addMovement(profileId: Long, accountId: Long, amount: Long, deposit: Boolean, note: String, epochDay: Long) {
         db.transactionDao().insert(
             TransactionEntity(
                 profileId = profileId,
-                epochDay = LocalDate.now().toEpochDay(),
+                epochDay = epochDay,
                 amount = amount,
                 type = if (deposit) TxType.EXPENSE else TxType.INCOME,
                 accountId = accountId,

@@ -18,9 +18,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +72,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.TextStyle
 import javax.inject.Inject
 
@@ -153,11 +160,11 @@ class WealthViewModel @Inject constructor(
         }
     }
 
-    fun movement(pid: Long, accountId: Long, amount: Cents, mode: MovementMode) {
+    fun movement(pid: Long, accountId: Long, amount: Cents, mode: MovementMode, epochDay: Long) {
         viewModelScope.launch {
             when (mode) {
-                MovementMode.DEPOSIT -> repo.addMovement(pid, accountId, amount, deposit = true, note = "Versement")
-                MovementMode.WITHDRAW -> repo.addMovement(pid, accountId, amount, deposit = false, note = "Retrait")
+                MovementMode.DEPOSIT -> repo.addMovement(pid, accountId, amount, deposit = true, note = "Versement", epochDay = epochDay)
+                MovementMode.WITHDRAW -> repo.addMovement(pid, accountId, amount, deposit = false, note = "Retrait", epochDay = epochDay)
                 MovementMode.ADJUST_PLUS -> repo.adjustAccount(accountId, amount)
                 MovementMode.ADJUST_MINUS -> repo.adjustAccount(accountId, -amount)
             }
@@ -234,6 +241,7 @@ class WealthViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WealthUiState())
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WealthScreen(
     onBack: () -> Unit,
@@ -248,6 +256,8 @@ fun WealthScreen(
     var editingAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var movementAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var movementAmount by remember { mutableStateOf("") }
+    var movementDate by remember { mutableStateOf(LocalDate.now()) }
+    var showMovementDatePicker by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newType by remember { mutableStateOf(AccountType.LIVRET_A) }
     var newBalance by remember { mutableStateOf("") }
@@ -353,7 +363,11 @@ fun WealthScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { movementAccount = account; movementAmount = "" }) {
+                        TextButton(onClick = {
+                            movementAccount = account
+                            movementAmount = ""
+                            movementDate = LocalDate.now()
+                        }) {
                             Text("Verser / Reprendre / Ajuster")
                         }
                         if (account.goalTarget != null && account.goalTarget!! > 0) {
@@ -504,6 +518,28 @@ fun WealthScreen(
         )
     }
 
+    if (showMovementDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = movementDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showMovementDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let {
+                        movementDate = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+                    }
+                    showMovementDatePicker = false
+                }) { Text(stringResource(R.string.common_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMovementDatePicker = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
     if (movementAccount != null) {
         val account = movementAccount!!
         AlertDialog(
@@ -518,26 +554,32 @@ fun WealthScreen(
                         singleLine = true,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.CalendarToday, contentDescription = null)
+                        TextButton(onClick = { showMovementDatePicker = true }) {
+                            Text(if (movementDate == LocalDate.now()) stringResource(R.string.add_today) else movementDate.toString())
+                        }
+                    }
                     TextButton(onClick = {
                         val pid = profileId ?: return@TextButton
                         val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
-                        if (amount > 0) viewModel.movement(pid, account.id, amount, MovementMode.DEPOSIT)
+                        if (amount > 0) viewModel.movement(pid, account.id, amount, MovementMode.DEPOSIT, movementDate.toEpochDay())
                         movementAccount = null
                     }) { Text("+ Verser sur ce compte") }
                     TextButton(onClick = {
                         val pid = profileId ?: return@TextButton
                         val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
-                        if (amount > 0) viewModel.movement(pid, account.id, amount, MovementMode.WITHDRAW)
+                        if (amount > 0) viewModel.movement(pid, account.id, amount, MovementMode.WITHDRAW, movementDate.toEpochDay())
                         movementAccount = null
                     }) { Text("− Reprendre de ce compte") }
                     TextButton(onClick = {
                         val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
-                        if (amount > 0) viewModel.movement(profileId ?: return@TextButton, account.id, amount, MovementMode.ADJUST_PLUS)
+                        if (amount > 0) viewModel.movement(profileId ?: return@TextButton, account.id, amount, MovementMode.ADJUST_PLUS, movementDate.toEpochDay())
                         movementAccount = null
                     }) { Text("Ajuster + (plus-value, ex. marchés)") }
                     TextButton(onClick = {
                         val amount = movementAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
-                        if (amount > 0) viewModel.movement(profileId ?: return@TextButton, account.id, amount, MovementMode.ADJUST_MINUS)
+                        if (amount > 0) viewModel.movement(profileId ?: return@TextButton, account.id, amount, MovementMode.ADJUST_MINUS, movementDate.toEpochDay())
                         movementAccount = null
                     }) { Text("Ajuster − (moins-value)") }
                 }
