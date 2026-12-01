@@ -126,7 +126,8 @@ class AllocationViewModel @Inject constructor(
                     )
                 ) { values ->
                     @Suppress("UNCHECKED_CAST")
-                    val (cy, cm) = values[7] as Pair<Int, Int>
+                    val ymValue = values[7] as Pair<Int, Int>
+                    val (cy, cm) = ymValue
                     AllocationUiState(
                         currency = values[0] as String,
                         monthLabel = LocalDate.of(cy, cm, 1).month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + cy,
