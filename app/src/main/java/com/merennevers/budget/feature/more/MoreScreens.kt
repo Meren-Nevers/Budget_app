@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -224,19 +225,27 @@ fun BudgetsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
-                    Text(stringResource(R.string.more_budgets), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        stringResource(R.string.more_budgets),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Row {
-                    TextButton(onClick = { showTransfer = true }) { Text(stringResource(R.string.common_transfer)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { showTransfer = true }) { Text(stringResource(R.string.common_transfer), maxLines = 1) }
                     TextButton(onClick = {
                         editing = null
                         name = ""
                         amountText = ""
                         archived = false
                         showDialog = true
-                    }) { Text(stringResource(R.string.common_add)) }
+                    }) { Text(stringResource(R.string.common_add), maxLines = 1) }
                 }
             }
         }
