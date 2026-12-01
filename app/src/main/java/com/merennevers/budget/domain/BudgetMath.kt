@@ -25,8 +25,8 @@ data class PeriodComparison(
     val current: MonthTotals,
     val base: MonthTotals?,
 ) {
-    val expenseVariance: Variance? get() = base?.let { variance(current.expenses, it.expenses) }
-    val incomeVariance: Variance? get() = base?.let { variance(current.incomes, it.incomes) }
+    val expenseVariance: Variance? get() = base?.let { BudgetMath.variance(current.expenses, it.expenses) }
+    val incomeVariance: Variance? get() = base?.let { BudgetMath.variance(current.incomes, it.incomes) }
     val savingsRate: Double? get() = if (current.incomes <= 0) null else current.savings.toDouble() / current.incomes.toDouble()
     val baseSavingsRate: Double? get() = base?.let { b -> if (b.incomes <= 0) null else b.savings.toDouble() / b.incomes.toDouble() }
 }
@@ -37,7 +37,7 @@ data class YearComparison(
     val totals: MonthTotals,
     val baseTotals: MonthTotals?,
 ) {
-    val expenseVariance: Variance? get() = baseTotals?.let { variance(totals.expenses, it.expenses) }
+    val expenseVariance: Variance? get() = baseTotals?.let { BudgetMath.variance(totals.expenses, it.expenses) }
     val savingsRate: Double? get() = if (totals.incomes <= 0) null else totals.savings.toDouble() / totals.incomes.toDouble()
     val baseSavingsRate: Double? get() = baseTotals?.let { b -> if (b.incomes <= 0) null else b.savings.toDouble() / b.incomes.toDouble() }
     val monthlyAverageExpenses: Cents get() = if (totals.month > 0) totals.expenses / totals.month else 0L

@@ -38,8 +38,7 @@ import com.merennevers.budget.domain.format
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import net.zetetic.database.sqlcipher.SQLiteDatabase
-import net.zetetic.database.sqlcipher.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.time.LocalDate
 
 class QuickAddWidget : GlanceAppWidget() {
@@ -51,10 +50,11 @@ class QuickAddWidget : GlanceAppWidget() {
             if (pid == null) {
                 WidgetData(remainingLabel = "—", currency = "EUR")
             } else {
+                System.loadLibrary("sqlcipher")
                 val crypto = CryptoManager(context)
                 val passphrase = crypto.getOrCreateDbPassphrase()
                 val db = Room.databaseBuilder(context, AppDatabase::class.java, "budget.db")
-                    .openHelperFactory(SupportFactory(SQLiteDatabase.getBytes(passphrase.toCharArray())))
+                    .openHelperFactory(SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8)))
                     .build()
                 try {
                     val repo = BudgetRepository(db)

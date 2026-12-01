@@ -10,8 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import net.zetetic.database.sqlcipher.SQLiteDatabase
-import net.zetetic.database.sqlcipher.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import javax.inject.Singleton
 
 @Module
@@ -26,7 +25,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context, cryptoManager: CryptoManager): AppDatabase {
         val passphrase = cryptoManager.getOrCreateDbPassphrase()
-        val factory = SupportFactory(SQLiteDatabase.getBytes(passphrase.toCharArray()))
+        val factory = SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8))
         return Room.databaseBuilder(context, AppDatabase::class.java, "budget.db")
             .openHelperFactory(factory)
             .fallbackToDestructiveMigration()

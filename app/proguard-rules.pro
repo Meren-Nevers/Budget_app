@@ -1,4 +1,5 @@
 -keep class com.merennevers.budget.data.export.** { *; }
 -keep class kotlinx.serialization.** { *; }
+-keep class net.zetetic.** { *; }
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 -dontnote kotlinx.serialization.**
