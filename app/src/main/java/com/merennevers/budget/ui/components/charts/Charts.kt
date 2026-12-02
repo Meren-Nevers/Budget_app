@@ -205,6 +205,62 @@ fun Waterfall(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+fun DonutChart(
+    data: List<Pair<String, Float>>,
+    colors: List<Color>,
+    modifier: Modifier = Modifier,
+    size: Int = 160,
+) {
+    val total = data.sumOf { it.second.toDouble() }.toFloat()
+    Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(modifier = Modifier.size(size.dp)) {
+            if (total > 0f) {
+                var startAngle = -90f
+                data.forEachIndexed { index, (_, value) ->
+                    val sweep = value / total * 360f
+                    drawArc(
+                        color = colors[index % colors.size],
+                        startAngle = startAngle,
+                        sweepAngle = sweep,
+                        useCenter = true,
+                    )
+                    startAngle += sweep
+                }
+            } else {
+                drawArc(
+                    color = Color.Gray.copy(alpha = 0.2f),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = true,
+                )
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            data.forEachIndexed { index, (label, value) ->
+                val pct = if (total > 0f) value / total * 100f else 0f
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .background(colors[index % colors.size], CircleShape)
+                    )
+                    Text(
+                        text = "$label ${String.format(java.util.Locale.FRANCE, "%.0f", pct)} %",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 fun StackedBars(
     series: Map<String, List<Float>>,
     colors: List<Color>,

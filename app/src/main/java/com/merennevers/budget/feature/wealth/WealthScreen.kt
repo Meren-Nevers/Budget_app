@@ -60,6 +60,7 @@ import com.merennevers.budget.domain.euros
 import com.merennevers.budget.domain.format
 import com.merennevers.budget.ui.components.EnvelopeIcon
 import com.merennevers.budget.ui.components.SectionTitle
+import com.merennevers.budget.ui.components.charts.DonutChart
 import com.merennevers.budget.ui.components.charts.RingProgress
 import com.merennevers.budget.ui.components.charts.TrendLine
 import com.merennevers.budget.ui.theme.colorFromHex
@@ -343,6 +344,22 @@ fun WealthScreen(
                         Text(state.historyLabels.firstOrNull() ?: "", style = MaterialTheme.typography.labelSmall)
                         Text(state.historyLabels.lastOrNull() ?: "", style = MaterialTheme.typography.labelSmall)
                     }
+                }
+            }
+        }
+        item {
+            val withBalance = state.accounts.filter { it.balance > 0 }
+            if (withBalance.isNotEmpty()) {
+                SectionTitle(stringResource(R.string.wealth_distribution), modifier = Modifier.padding(horizontal = 16.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    DonutChart(
+                        data = withBalance.map { it.name to it.balance.toFloat() },
+                        colors = withBalance.map { colorFromHex(it.colorHex) },
+                        modifier = Modifier.padding(16.dp),
+                    )
                 }
             }
         }
