@@ -66,7 +66,7 @@
     <string name="wealth_title">Patrimoine</string>
     <string name="wealth_total">Patrimoine total</string>
     <string name="wealth_evolution">Évolution</string>
-    <string name="wealth_distribution">Répartition de l'épargne</string>
+    <string name="wealth_distribution">Répartition de l\'épargne</string>
     <string name="account_movements">Mouvements</string>
     <string name="account_no_movements">Aucun mouvement sur ce compte.</string>
     <string name="wealth_goals">Objectifs</string>
