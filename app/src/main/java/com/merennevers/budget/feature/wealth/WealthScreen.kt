@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.TextButton
@@ -100,7 +98,6 @@ data class WealthUiState(
     val stats: Map<Long, AccountStats> = emptyMap(),
     val history: List<Float> = emptyList(),
     val historyLabels: List<String> = emptyList(),
-    val avgMonthlySavings: Cents = 0L,
 )
 
 @HiltViewModel
@@ -238,10 +235,6 @@ class WealthViewModel @Inject constructor(
                     d.month.getDisplayName(TextStyle.SHORT, Locale.FRANCE)
                 }
             }
-            val avg = if (contributionsByMonth.isNotEmpty()) {
-                contributionsByMonth.map { it.second }.average().toLong()
-            } else 0L
-
             val stats = mutableMapOf<Long, AccountStats>()
             for (account in accounts) {
                 val rows = monthly.filter { it.accountId == account.id }
@@ -254,7 +247,7 @@ class WealthViewModel @Inject constructor(
                 stats[account.id] = AccountStats(netContrib, monthsSince, avgMonthly)
             }
 
-            WealthUiState(currency, total, accounts, stats, history, labels, avg)
+            WealthUiState(currency, total, accounts, stats, history, labels)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WealthUiState())
 }
@@ -269,8 +262,6 @@ fun WealthScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profileId by viewModel.profileId.collectAsStateWithLifecycle()
     var range by remember { mutableStateOf<Int?>(12) }
-    var rate by remember { mutableStateOf(3f) }
-    var years by remember { mutableStateOf(10f) }
     val currency = state.currency
     var showAddAccount by remember { mutableStateOf(false) }
     var editingAccount by remember { mutableStateOf<AccountEntity?>(null) }
@@ -458,45 +449,6 @@ fun WealthScreen(
                         showAddAccount = true
                     }) {
                         Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit))
-                    }
-                }
-            }
-        }
-        item {
-            SectionTitle(stringResource(R.string.wealth_projection), modifier = Modifier.padding(horizontal = 16.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.wealth_projection),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("${stringResource(R.string.wealth_annual_rate)} : ${rate.toInt()} %", style = MaterialTheme.typography.bodyMedium)
-                    Slider(value = rate, onValueChange = { rate = it }, valueRange = 0f..12f, steps = 11)
-                    Text("${stringResource(R.string.wealth_years)} : ${years.toInt()}", style = MaterialTheme.typography.bodyMedium)
-                    Slider(value = years, onValueChange = { years = it }, valueRange = 5f..20f, steps = 14)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val projected = BudgetMath.project(state.total, state.avgMonthlySavings, rate.toDouble(), years.toInt())
-                    Text(
-                        text = "≈ ${projected.format(currency)}",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        listOf(5, 10, 20).forEach { y ->
-                            val p = BudgetMath.project(state.total, state.avgMonthlySavings, rate.toDouble(), y)
-                            Text(
-                                text = "$y ans : ${p.format(currency)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }

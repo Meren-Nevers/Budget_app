@@ -71,8 +71,6 @@
     <string name="account_no_movements">Aucun mouvement sur ce compte.</string>
     <string name="wealth_goals">Objectifs</string>
     <string name="wealth_monthly_effort">encore %1$s /mois</string>
-    <string name="wealth_projection">Projection (indicative, pas un conseil financier)</string>
-    <string name="wealth_years">ans</string>
     <string name="wealth_annual_rate">Rendement annuel estimé</string>
 
     <string name="more_profile">Profil</string>
