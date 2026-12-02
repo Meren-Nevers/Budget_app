@@ -65,6 +65,7 @@ import com.merennevers.budget.ui.components.charts.TrendLine
 import com.merennevers.budget.ui.theme.colorFromHex
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
@@ -108,6 +109,12 @@ class WealthViewModel @Inject constructor(
 
     val profileId: StateFlow<Long?> = prefs.activeProfileId
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val rangeMonths: MutableStateFlow<Int?> = MutableStateFlow(12)
+
+    fun setRange(months: Int?) {
+        rangeMonths.value = months
+    }
 
     fun addAccount(
         pid: Long,
@@ -189,7 +196,8 @@ class WealthViewModel @Inject constructor(
         AccountType.AUTRE -> "#607D8B"
     }
 
-    val uiState: StateFlow<WealthUiState> = profileId.flatMapLatest { pid ->
+    val uiState: StateFlow<WealthUiState> = combine(profileId, rangeMonths) { pid, range -> pid to range }
+        .flatMapLatest { (pid, range) ->
         if (pid == null) flowOf(WealthUiState())
         else combine(
             prefs.currency,
@@ -210,14 +218,23 @@ class WealthViewModel @Inject constructor(
                 .sortedWith(compareBy({ it.first.first }, { it.first.second }))
 
             val now = LocalDate.now()
-            val months = (11 downTo 0).map { now.minusMonths(it.toLong()) }
+            val months: List<LocalDate> = if (range != null) {
+                (range - 1 downTo 0).map { now.minusMonths(it.toLong()) }
+            } else {
+                val keys = contributionsByMonth.map { (y, m) -> LocalDate.of(y, m, 1) }
+                if (keys.isEmpty()) listOf(now.withDayOfMonth(1)) else keys
+            }
             val history = months.map { d ->
                 val key = d.year to d.monthValue
                 val after = contributionsByMonth.filter { (c, _) -> c.first > key.first || (c.first == key.first && c.second > key.second) }.sumOf { it.second }
                 (total - after).toFloat()
             }
             val labels = months.map { d ->
-                d.month.getDisplayName(TextStyle.SHORT, Locale.FRANCE)
+                if (range == null) {
+                    d.month.getDisplayName(TextStyle.SHORT, Locale.FRANCE) + " " + (d.year % 100).toString().padStart(2, '0')
+                } else {
+                    d.month.getDisplayName(TextStyle.SHORT, Locale.FRANCE)
+                }
             }
             val avg = if (contributionsByMonth.isNotEmpty()) {
                 contributionsByMonth.map { it.second }.average().toLong()
@@ -248,6 +265,7 @@ fun WealthScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profileId by viewModel.profileId.collectAsStateWithLifecycle()
+    var range by remember { mutableStateOf<Int?>(12) }
     var rate by remember { mutableStateOf(3f) }
     var years by remember { mutableStateOf(10f) }
     val currency = state.currency
@@ -297,6 +315,24 @@ fun WealthScreen(
         }
         item {
             SectionTitle(stringResource(R.string.wealth_evolution), modifier = Modifier.padding(horizontal = 16.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(3, 6, 12).forEach { months ->
+                    FilterChip(
+                        selected = range == months,
+                        onClick = { range = months; viewModel.setRange(months) },
+                        label = { Text("$months mois") },
+                    )
+                }
+                FilterChip(
+                    selected = range == null,
+                    onClick = { range = null; viewModel.setRange(null) },
+                    label = { Text(stringResource(R.string.common_all)) },
+                )
+            }
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(16.dp),
