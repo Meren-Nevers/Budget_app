@@ -90,6 +90,18 @@ fun AppNav(
     val navController = rememberNavController()
     var showDeleteDialog by remember { mutableStateOf(false) }
 
+    fun navigateToTab(route: String) {
+        if (navController.backQueue.any { it.destination.route == route }) {
+            navController.popBackStack(route, inclusive = false)
+        } else {
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     LaunchedEffect(openQuickAddOnStart) {
         if (openQuickAddOnStart) {
             navController.navigate(Routes.QUICK_ADD)
@@ -104,20 +116,20 @@ fun AppNav(
                     val currentRoute = navBackStackEntry?.destination?.route
                     NavigationBarItem(
                         selected = currentRoute == Routes.HOME,
-                        onClick = { navController.navigate(Routes.HOME) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
+                        onClick = { navigateToTab(Routes.HOME) },
                         icon = { Icon(Icons.Default.Home, contentDescription = stringResource(R.string.tab_home)) },
                         label = { Text(stringResource(R.string.tab_home)) },
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.ANALYSIS,
-                        onClick = { navController.navigate(Routes.ANALYSIS) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
+                        onClick = { navigateToTab(Routes.ANALYSIS) },
                         icon = { Icon(Icons.Default.Analytics, contentDescription = stringResource(R.string.tab_analysis)) },
                         label = { Text(stringResource(R.string.tab_analysis)) },
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     NavigationBarItem(
                         selected = currentRoute == Routes.MORE,
-                        onClick = { navController.navigate(Routes.MORE) { popUpTo(navController.graph.findStartDestination().id) { saveState = true } ; launchSingleTop = true; restoreState = true } },
+                        onClick = { navigateToTab(Routes.MORE) },
                         icon = { Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.tab_more)) },
                         label = { Text(stringResource(R.string.tab_more)) },
                     )
