@@ -93,9 +93,7 @@ fun AppNav(
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     fun navigateToTab(route: String) {
-        if (navController.backQueue.any { it.destination.route == route }) {
-            navController.popBackStack(route, inclusive = false)
-        } else {
+        if (!navController.popBackStack(route, inclusive = false)) {
             navController.navigate(route) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true

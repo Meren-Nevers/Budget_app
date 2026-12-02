@@ -102,7 +102,7 @@ class AccountDetailViewModel @Inject constructor(
                     .toList()
                     .sortedWith(compareBy({ it.first.first }, { it.first.second }))
                 val now = LocalDate.now()
-                val keys = (byMonth.map { (y, m) -> LocalDate.of(y, m, 1) } + now.withDayOfMonth(1))
+                val keys = (byMonth.map { (key, _) -> LocalDate.of(key.first, key.second, 1) } + now.withDayOfMonth(1))
                     .distinct()
                     .sorted()
                 val history = keys.map { d ->

@@ -220,7 +220,7 @@ class WealthViewModel @Inject constructor(
             val months: List<LocalDate> = if (range != null) {
                 (range - 1 downTo 0).map { now.minusMonths(it.toLong()) }
             } else {
-                val keys = contributionsByMonth.map { (y, m) -> LocalDate.of(y, m, 1) }
+                val keys = contributionsByMonth.map { (key, _) -> LocalDate.of(key.first, key.second, 1) }
                 if (keys.isEmpty()) listOf(now.withDayOfMonth(1)) else keys
             }
             val history = months.map { d ->
