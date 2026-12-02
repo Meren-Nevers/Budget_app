@@ -195,8 +195,11 @@ class AllocationViewModel @Inject constructor(
             repo.setSavingsPlans(pid, year, month, plans)
             val firstDay = LocalDate.of(year, month, 1).toEpochDay()
             plans.forEach { (accountId, amount) ->
-                if (amount > 0 && !repo.hasPlannedMovement(pid, accountId, year, month)) {
-                    repo.addMovement(pid, accountId, amount, deposit = true, note = "Versement planifi\u00e9", epochDay = firstDay)
+                val delta = amount - repo.plannedMovementsTotal(pid, accountId, year, month)
+                if (delta > 0) {
+                    repo.addMovement(pid, accountId, delta, deposit = true, note = "Versement planifi\u00e9", epochDay = firstDay)
+                } else if (delta < 0) {
+                    repo.addMovement(pid, accountId, -delta, deposit = false, note = "Versement planifi\u00e9", epochDay = firstDay)
                 }
             }
             onDone()

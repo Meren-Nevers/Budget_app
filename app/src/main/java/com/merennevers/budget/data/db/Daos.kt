@@ -300,10 +300,11 @@ interface TransactionDao {
     fun observeForAccount(profileId: Long, accountId: Long): Flow<List<TransactionEntity>>
 
     @Query(
-        "SELECT COUNT(*) FROM transactions WHERE profileId = :profileId AND accountId = :accountId " +
+        "SELECT COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE -amount END), 0) FROM transactions " +
+            "WHERE profileId = :profileId AND accountId = :accountId " +
             "AND note = 'Versement planifi\u00e9' AND epochDay BETWEEN :startDay AND :endDay"
     )
-    suspend fun countPlannedMovements(profileId: Long, accountId: Long, startDay: Long, endDay: Long): Int
+    suspend fun sumPlannedMovements(profileId: Long, accountId: Long, startDay: Long, endDay: Long): Long
 
     @Query(
         "SELECT accountId, CAST(strftime('%Y', epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +

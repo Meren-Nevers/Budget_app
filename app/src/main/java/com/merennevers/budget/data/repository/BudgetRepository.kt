@@ -207,9 +207,9 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
     fun accountTransactions(profileId: Long, accountId: Long): Flow<List<TransactionEntity>> =
         db.transactionDao().observeForAccount(profileId, accountId)
 
-    suspend fun hasPlannedMovement(profileId: Long, accountId: Long, year: Int, month: Int): Boolean {
+    suspend fun plannedMovementsTotal(profileId: Long, accountId: Long, year: Int, month: Int): Long {
         val (start, end) = monthBounds(year, month)
-        return db.transactionDao().countPlannedMovements(profileId, accountId, start, end) > 0
+        return db.transactionDao().sumPlannedMovements(profileId, accountId, start, end)
     }
 
     fun accounts(profileId: Long): Flow<List<AccountEntity>> = db.accountDao().observeAll(profileId)
