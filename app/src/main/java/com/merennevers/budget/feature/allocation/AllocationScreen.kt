@@ -193,6 +193,12 @@ class AllocationViewModel @Inject constructor(
             repo.upsertMonth(MonthEntity(pid, year, month, incomeTotal, chargeTotal, plannedSavings, closed = false))
             repo.setAllocations(pid, year, month, allocations)
             repo.setSavingsPlans(pid, year, month, plans)
+            val firstDay = LocalDate.of(year, month, 1).toEpochDay()
+            plans.forEach { (accountId, amount) ->
+                if (amount > 0) {
+                    repo.addMovement(pid, accountId, amount, deposit = true, note = "Versement planifi\u00e9", epochDay = firstDay)
+                }
+            }
             onDone()
         }
     }
