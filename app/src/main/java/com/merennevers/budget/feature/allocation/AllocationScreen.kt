@@ -373,6 +373,15 @@ fun AllocationScreen(
                 )
             }
 
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${stringResource(R.string.alloc_left)} : ${left.format(state.currency)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -470,12 +479,6 @@ fun AllocationScreen(
             }
             TextButton(onClick = onNewBudget) { Text("+ ${stringResource(R.string.alloc_new_budget)}") }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "${stringResource(R.string.alloc_left)} : ${left.format(state.currency)}",
-                style = MaterialTheme.typography.titleMedium,
-                color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
             Spacer(modifier = Modifier.height(16.dp))
         }
 
