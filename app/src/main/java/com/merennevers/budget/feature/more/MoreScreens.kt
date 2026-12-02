@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -77,6 +78,7 @@ fun MoreScreen(
     onOpenWealth: () -> Unit,
     onOpenBudgets: () -> Unit,
     onOpenTransactions: () -> Unit,
+    onOpenExpensePosts: () -> Unit,
     onOpenImportExport: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLock: () -> Unit,
@@ -98,6 +100,7 @@ fun MoreScreen(
                 Triple(stringResource(R.string.more_wealth), Icons.Default.AccountBalanceWallet, onOpenWealth),
                 Triple(stringResource(R.string.more_budgets), Icons.Default.Wallet, onOpenBudgets),
                 Triple(stringResource(R.string.more_transactions), Icons.AutoMirrored.Filled.List, onOpenTransactions),
+                Triple(stringResource(R.string.more_expense_posts), Icons.Default.ShoppingCart, onOpenExpensePosts),
                 Triple(stringResource(R.string.more_import_export), Icons.Default.IosShare, onOpenImportExport),
                 Triple(stringResource(R.string.more_settings), Icons.Default.Settings, onOpenSettings),
                 Triple(stringResource(R.string.more_lock), Icons.Default.Lock, onOpenLock),

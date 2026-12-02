@@ -324,6 +324,41 @@ interface SavingsPlanDao {
     suspend fun deleteAllForProfile(profileId: Long)
 }
 
+data class PostCategoryTotalsRow(val year: Int, val month: Int, val category: String, val total: Long)
+
+@Dao
+interface ExpensePostDao {
+    @Query("SELECT * FROM expense_posts WHERE profileId = :profileId ORDER BY epochDay DESC, id DESC")
+    fun observeAll(profileId: Long): Flow<List<ExpensePostEntity>>
+
+    @Query("SELECT * FROM expense_posts WHERE profileId = :profileId")
+    suspend fun allForProfile(profileId: Long): List<ExpensePostEntity>
+
+    @Insert
+    suspend fun insert(post: ExpensePostEntity): Long
+
+    @Update
+    suspend fun update(post: ExpensePostEntity)
+
+    @Delete
+    suspend fun delete(post: ExpensePostEntity)
+
+    @Query("DELETE FROM expense_posts WHERE profileId = :profileId")
+    suspend fun deleteAllForProfile(profileId: Long)
+
+    @Query("SELECT * FROM expense_posts")
+    suspend fun all(): List<ExpensePostEntity>
+
+    @Query(
+        "SELECT CAST(strftime('%Y', epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
+            "CAST(strftime('%m', epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
+            "category, COALESCE(SUM(amount), 0) AS total " +
+            "FROM expense_posts WHERE profileId = :profileId " +
+            "GROUP BY year, month, category ORDER BY year DESC, month DESC"
+    )
+    fun observeCategoryTotals(profileId: Long): Flow<List<PostCategoryTotalsRow>>
+}
+
 @Dao
 interface AccountDao {
     @Query("SELECT * FROM accounts WHERE profileId = :profileId ORDER BY id")

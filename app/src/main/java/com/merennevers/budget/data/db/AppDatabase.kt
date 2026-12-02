@@ -40,8 +40,9 @@ class Converters {
         TransactionEntity::class,
         SavingsPlanEntity::class,
         AccountEntity::class,
+        ExpensePostEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -58,6 +59,17 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS expense_posts (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "profileId INTEGER NOT NULL, epochDay INTEGER NOT NULL, " +
+                        "label TEXT NOT NULL, amount INTEGER NOT NULL, category TEXT NOT NULL)"
+                )
+            }
+        }
     }
     abstract fun profileDao(): ProfileDao
     abstract fun settingsDao(): SettingsDao
@@ -70,4 +82,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun savingsPlanDao(): SavingsPlanDao
     abstract fun accountDao(): AccountDao
+    abstract fun expensePostDao(): ExpensePostDao
 }

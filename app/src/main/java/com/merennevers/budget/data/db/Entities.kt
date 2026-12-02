@@ -121,6 +121,16 @@ data class SavingsPlanEntity(
     val amount: Long,
 )
 
+@Entity(tableName = "expense_posts")
+data class ExpensePostEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val epochDay: Long,
+    val label: String,
+    val amount: Long,
+    val category: String = "divers",
+)
+
 @Entity(tableName = "accounts")
 data class AccountEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

@@ -56,6 +56,7 @@ import com.merennevers.budget.feature.more.MoreScreen
 import com.merennevers.budget.feature.more.SettingsScreen
 import com.merennevers.budget.feature.more.TransactionsScreen
 import com.merennevers.budget.feature.onboarding.OnboardingScreen
+import com.merennevers.budget.feature.posts.ExpensePostsScreen
 import com.merennevers.budget.feature.quickadd.QuickAddScreen
 import com.merennevers.budget.feature.wealth.WealthScreen
 import kotlinx.coroutines.flow.first
@@ -173,6 +174,7 @@ fun AppNav(
                     onOpenImportExport = { navController.navigate(Routes.IMPORT_EXPORT) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onOpenLock = { navController.navigate(Routes.SETTINGS) },
+                    onOpenExpensePosts = { navController.navigate(Routes.EXPENSE_POSTS) },
                     onDeleteProfile = { showDeleteDialog = true },
                 )
             }
@@ -187,6 +189,9 @@ fun AppNav(
             }
             composable(Routes.WEALTH) {
                 WealthScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.EXPENSE_POSTS) {
+                ExpensePostsScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.BUDGETS) {
                 BudgetsScreen(onBack = { navController.popBackStack() })

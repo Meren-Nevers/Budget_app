@@ -14,4 +14,6 @@ object Routes {
     const val IMPORT_EXPORT = "import_export"
     const val SETTINGS = "settings"
     const val STORY = "story"
+    const val EXPENSE_POSTS = "expense_posts"
+    const val ACCOUNT_DETAIL = "account_detail/{accountId}"
 }

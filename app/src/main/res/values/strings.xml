@@ -76,6 +76,12 @@
     <string name="more_wealth">Patrimoine</string>
     <string name="more_budgets">Budgets enveloppes</string>
     <string name="more_transactions">Opérations</string>
+    <string name="more_expense_posts">Postes de dépense</string>
+    <string name="posts_title">Postes de dépense</string>
+    <string name="posts_add">Nouveau poste</string>
+    <string name="posts_label">Libellé</string>
+    <string name="posts_empty">Aucun poste de dépense ce mois-ci.</string>
+    <string name="posts_by_category">Par catégorie ce mois</string>
     <string name="more_import_export">Import / Export</string>
     <string name="more_settings">Paramètres</string>
     <string name="more_lock">Verrouillage PIN / empreinte</string>

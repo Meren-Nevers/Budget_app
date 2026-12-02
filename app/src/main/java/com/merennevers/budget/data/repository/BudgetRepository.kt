@@ -9,6 +9,7 @@ import com.merennevers.budget.data.db.ChargeEntity
 import com.merennevers.budget.data.db.EnvelopeDao
 import com.merennevers.budget.data.db.EnvelopeEntity
 import com.merennevers.budget.data.db.EnvelopeSpend
+import com.merennevers.budget.data.db.ExpensePostEntity
 import com.merennevers.budget.data.db.IncomeDao
 import com.merennevers.budget.data.db.IncomeEntity
 import com.merennevers.budget.data.db.MonthDao
@@ -194,6 +195,15 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
         }
     }
 
+    fun expensePosts(profileId: Long): Flow<List<ExpensePostEntity>> = db.expensePostDao().observeAll(profileId)
+
+    fun expensePostCategoryTotals(profileId: Long): Flow<List<com.merennevers.budget.data.db.PostCategoryTotalsRow>> =
+        db.expensePostDao().observeCategoryTotals(profileId)
+
+    suspend fun addExpensePost(post: ExpensePostEntity): Long = db.expensePostDao().insert(post)
+
+    suspend fun deleteExpensePost(post: ExpensePostEntity) = db.expensePostDao().delete(post)
+
     fun accounts(profileId: Long): Flow<List<AccountEntity>> = db.accountDao().observeAll(profileId)
 
     fun totalWealth(profileId: Long): Flow<Long> = db.accountDao().totalBalanceFlow(profileId)
@@ -216,6 +226,7 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
         db.monthDao().deleteAllForProfile(profileId)
         db.savingsPlanDao().deleteAllForProfile(profileId)
         db.accountDao().deleteAllForProfile(profileId)
+        db.expensePostDao().deleteAllForProfile(profileId)
         db.profileDao().get(profileId)?.let { db.profileDao().delete(it) }
     }
 
