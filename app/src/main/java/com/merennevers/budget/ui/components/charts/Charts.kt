@@ -217,11 +217,12 @@ fun DonutChart(
             if (total > 0f) {
                 var startAngle = -90f
                 data.forEachIndexed { index, (_, value) ->
-                    val sweep = value / total * 360f
+                    val sweep = (value / total * 360f).coerceAtLeast(0f)
+                    val gap = if (data.size > 1) 1.5f else 0f
                     drawArc(
                         color = colors[index % colors.size],
-                        startAngle = startAngle,
-                        sweepAngle = sweep,
+                        startAngle = startAngle + gap / 2f,
+                        sweepAngle = (sweep - gap).coerceAtLeast(0f),
                         useCenter = true,
                     )
                     startAngle += sweep

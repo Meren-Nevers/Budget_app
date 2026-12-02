@@ -343,6 +343,22 @@ fun WealthScreen(
         item {
             val withBalance = state.accounts.filter { it.balance > 0 }
             if (withBalance.isNotEmpty()) {
+                val palette = listOf("#3D5AFE", "#00897B", "#F57C00", "#C2185B", "#6A1B9A", "#0288D1", "#689F38", "#5D4037", "#AFB42B", "#E64A19")
+                val used = mutableSetOf<String>()
+                val donutColors = withBalance.mapIndexed { index, acc ->
+                    val own = acc.colorHex.uppercase()
+                    if (used.add(own)) {
+                        colorFromHex(acc.colorHex)
+                    } else {
+                        var i = index
+                        var candidate = palette[i % palette.size]
+                        while (!used.add(candidate.uppercase())) {
+                            i += palette.size
+                            candidate = palette[i % palette.size]
+                        }
+                        colorFromHex(candidate)
+                    }
+                }
                 SectionTitle(stringResource(R.string.wealth_distribution), modifier = Modifier.padding(horizontal = 16.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -350,7 +366,7 @@ fun WealthScreen(
                 ) {
                     DonutChart(
                         data = withBalance.map { it.name to it.balance.toFloat() },
-                        colors = withBalance.map { colorFromHex(it.colorHex) },
+                        colors = donutColors,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
