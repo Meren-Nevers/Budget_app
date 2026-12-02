@@ -58,6 +58,7 @@ import com.merennevers.budget.feature.more.TransactionsScreen
 import com.merennevers.budget.feature.onboarding.OnboardingScreen
 import com.merennevers.budget.feature.posts.ExpensePostsScreen
 import com.merennevers.budget.feature.quickadd.QuickAddScreen
+import com.merennevers.budget.feature.wealth.AccountDetailScreen
 import com.merennevers.budget.feature.wealth.WealthScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -188,7 +189,13 @@ fun AppNav(
                 )
             }
             composable(Routes.WEALTH) {
-                WealthScreen(onBack = { navController.popBackStack() })
+                WealthScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenAccount = { accountId -> navController.navigate(Routes.ACCOUNT_DETAIL.replace("{accountId}", accountId.toString())) },
+                )
+            }
+            composable(Routes.ACCOUNT_DETAIL) {
+                AccountDetailScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.EXPENSE_POSTS) {
                 ExpensePostsScreen(onBack = { navController.popBackStack() })

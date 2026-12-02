@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -262,6 +263,7 @@ class WealthViewModel @Inject constructor(
 @Composable
 fun WealthScreen(
     onBack: () -> Unit,
+    onOpenAccount: (Long) -> Unit = {},
     viewModel: WealthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -372,16 +374,7 @@ fun WealthScreen(
             val projected5 = BudgetMath.project(account.balance, monthly, rateUsed, 5)
             val projected10 = BudgetMath.project(account.balance, monthly, rateUsed, 10)
             Card(
-                onClick = {
-                    editingAccount = account
-                    newName = account.name
-                    newType = account.type
-                    newBalance = String.format(Locale.FRANCE, "%.2f", account.balance / 100.0).replace('.', ',')
-                    newRate = account.annualRatePct.toString().replace('.', ',')
-                    newGoal = account.goalTarget?.let { String.format(Locale.FRANCE, "%.2f", it / 100.0).replace('.', ',') } ?: ""
-                    newDeadline = account.goalDeadlineEpochDay?.let { LocalDate.ofEpochDay(it).toString() } ?: ""
-                    showAddAccount = true
-                },
+                onClick = { onOpenAccount(account.id) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(16.dp),
             ) {
@@ -453,6 +446,18 @@ fun WealthScreen(
                             modifier = Modifier.size(56.dp),
                             label = "${(account.balance * 100 / account.goalTarget!!).toInt()}%",
                         )
+                    }
+                    IconButton(onClick = {
+                        editingAccount = account
+                        newName = account.name
+                        newType = account.type
+                        newBalance = String.format(Locale.FRANCE, "%.2f", account.balance / 100.0).replace('.', ',')
+                        newRate = account.annualRatePct.toString().replace('.', ',')
+                        newGoal = account.goalTarget?.let { String.format(Locale.FRANCE, "%.2f", it / 100.0).replace('.', ',') } ?: ""
+                        newDeadline = account.goalDeadlineEpochDay?.let { LocalDate.ofEpochDay(it).toString() } ?: ""
+                        showAddAccount = true
+                    }) {
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit))
                     }
                 }
             }

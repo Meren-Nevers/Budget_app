@@ -294,6 +294,12 @@ interface TransactionDao {
     fun observeCategoryTotals(profileId: Long): Flow<List<CategoryTotalsRow>>
 
     @Query(
+        "SELECT * FROM transactions WHERE profileId = :profileId AND accountId = :accountId " +
+            "ORDER BY epochDay DESC, id DESC"
+    )
+    fun observeForAccount(profileId: Long, accountId: Long): Flow<List<TransactionEntity>>
+
+    @Query(
         "SELECT accountId, CAST(strftime('%Y', epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
             "CAST(strftime('%m', epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
             "COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE -amount END), 0) AS total " +
@@ -363,6 +369,9 @@ interface ExpensePostDao {
 interface AccountDao {
     @Query("SELECT * FROM accounts WHERE profileId = :profileId ORDER BY id")
     fun observeAll(profileId: Long): Flow<List<AccountEntity>>
+
+    @Query("SELECT * FROM accounts WHERE id = :id")
+    fun observe(id: Long): Flow<AccountEntity?>
 
     @Query("SELECT COALESCE(SUM(balance), 0) FROM accounts WHERE profileId = :profileId")
     fun totalBalanceFlow(profileId: Long): Flow<Long>

@@ -204,7 +204,12 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
 
     suspend fun deleteExpensePost(post: ExpensePostEntity) = db.expensePostDao().delete(post)
 
+    fun accountTransactions(profileId: Long, accountId: Long): Flow<List<TransactionEntity>> =
+        db.transactionDao().observeForAccount(profileId, accountId)
+
     fun accounts(profileId: Long): Flow<List<AccountEntity>> = db.accountDao().observeAll(profileId)
+
+    fun accountFlow(id: Long): Flow<AccountEntity?> = db.accountDao().observe(id)
 
     fun totalWealth(profileId: Long): Flow<Long> = db.accountDao().totalBalanceFlow(profileId)
 
