@@ -24,6 +24,7 @@
     <string name="add_income">Revenu</string>
     <string name="add_budget">Budget</string>
     <string name="add_savings_account">Compte épargne</string>
+    <string name="add_expense_post">Poste de dépense (optionnel)</string>
     <string name="add_date">Date</string>
     <string name="add_note">Note</string>
     <string name="add_payment_method">Moyen de paiement</string>
@@ -142,6 +143,7 @@
     <string name="common_filter_period">Période</string>
     <string name="common_filter_budget">Budget</string>
     <string name="common_all">Tout</string>
+    <string name="common_none">Aucun</string>
 
     <string name="settings_currency">Devise</string>
     <string name="settings_theme">Thème</string>

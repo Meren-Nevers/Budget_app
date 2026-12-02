@@ -240,7 +240,7 @@ fun ExpensePostsScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "\u2212" + post.amount.format(state.currency),
+                            text = if (post.amount > 0) "\u2212" + post.amount.format(state.currency) else "\u2014",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                         )

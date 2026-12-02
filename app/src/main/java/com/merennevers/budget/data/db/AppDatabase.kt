@@ -42,7 +42,7 @@ class Converters {
         AccountEntity::class,
         ExpensePostEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -68,6 +68,12 @@ abstract class AppDatabase : RoomDatabase() {
                         "profileId INTEGER NOT NULL, epochDay INTEGER NOT NULL, " +
                         "label TEXT NOT NULL, amount INTEGER NOT NULL, category TEXT NOT NULL)"
                 )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN expensePostId INTEGER")
             }
         }
     }

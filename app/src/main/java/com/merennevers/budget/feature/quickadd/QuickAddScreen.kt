@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,6 +65,7 @@ import coil.compose.AsyncImage
 import com.merennevers.budget.R
 import com.merennevers.budget.data.db.AccountEntity
 import com.merennevers.budget.data.db.EnvelopeEntity
+import com.merennevers.budget.data.db.ExpensePostEntity
 import com.merennevers.budget.data.db.PaymentMethod
 import com.merennevers.budget.data.db.TransactionEntity
 import com.merennevers.budget.data.db.TxType
@@ -98,6 +100,7 @@ data class QuickAddUiState(
     val currency: String = "EUR",
     val envelopes: List<EnvelopeEntity> = emptyList(),
     val accounts: List<AccountEntity> = emptyList(),
+    val posts: List<ExpensePostEntity> = emptyList(),
 )
 
 @HiltViewModel
@@ -110,8 +113,8 @@ class QuickAddViewModel @Inject constructor(
 
     val uiState: StateFlow<QuickAddUiState> = profileId.flatMapLatest { pid ->
         if (pid == null) flowOf(QuickAddUiState())
-        else combine(prefs.currency, repo.activeEnvelopes(pid), repo.accounts(pid)) { c, env, acc ->
-            QuickAddUiState(currency = c, envelopes = env, accounts = acc)
+        else combine(prefs.currency, repo.activeEnvelopes(pid), repo.accounts(pid), repo.expensePosts(pid)) { c, env, acc, posts ->
+            QuickAddUiState(currency = c, envelopes = env, accounts = acc, posts = posts)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, QuickAddUiState())
 
@@ -125,6 +128,7 @@ class QuickAddViewModel @Inject constructor(
         paymentMethod: PaymentMethod,
         recurring: Boolean,
         attachmentPath: String?,
+        expensePostId: Long?,
         onSaved: () -> Unit,
     ) {
         viewModelScope.launch {
@@ -144,12 +148,29 @@ class QuickAddViewModel @Inject constructor(
                     paymentMethod = paymentMethod,
                     recurring = recurring,
                     attachmentUri = attachmentPath,
+                    expensePostId = if (mode == AddMode.EXPENSE) expensePostId else null,
                 )
             )
             if (targetAccount != null && type == TxType.EXPENSE) {
                 repo.account(targetAccount)?.let { repo.updateAccount(it.copy(balance = it.balance + amountCents)) }
             }
             onSaved()
+        }
+    }
+
+    fun addExpensePost(label: String, category: String, onCreated: (Long) -> Unit) {
+        viewModelScope.launch {
+            val pid = profileId.first() ?: return@launch
+            val id = repo.addExpensePost(
+                ExpensePostEntity(
+                    profileId = pid,
+                    epochDay = LocalDate.now().toEpochDay(),
+                    label = label,
+                    amount = 0L,
+                    category = category.ifBlank { "divers" },
+                )
+            )
+            onCreated(id)
         }
     }
 }
@@ -165,6 +186,10 @@ fun QuickAddScreen(
     var mode by remember { mutableStateOf(AddMode.EXPENSE) }
     var selectedEnvelope by remember { mutableStateOf<Long?>(null) }
     var selectedAccount by remember { mutableStateOf<Long?>(null) }
+    var selectedPostId by remember { mutableStateOf<Long?>(null) }
+    var showNewPost by remember { mutableStateOf(false) }
+    var newPostLabel by remember { mutableStateOf("") }
+    var newPostCategory by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var payment by remember { mutableStateOf(PaymentMethod.CARD) }
     var recurring by remember { mutableStateOf(false) }
@@ -303,6 +328,30 @@ fun QuickAddScreen(
             }
         }
 
+        if (mode == AddMode.EXPENSE) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = stringResource(R.string.add_expense_post), style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = selectedPostId == null,
+                    onClick = { selectedPostId = null },
+                    label = { Text(stringResource(R.string.common_none)) },
+                )
+                state.posts.forEach { post ->
+                    FilterChip(
+                        selected = selectedPostId == post.id,
+                        onClick = { selectedPostId = post.id },
+                        label = { Text(post.label) },
+                    )
+                }
+                FilterChip(
+                    selected = false,
+                    onClick = { newPostLabel = ""; newPostCategory = ""; showNewPost = true },
+                    label = { Text("+ ${stringResource(R.string.posts_add)}") },
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
         Text(text = if (mode == AddMode.SAVINGS) stringResource(R.string.add_savings_account) else stringResource(R.string.add_budget), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -397,6 +446,7 @@ fun QuickAddScreen(
                     paymentMethod = payment,
                     recurring = recurring,
                     attachmentPath = attachmentUri,
+                    expensePostId = selectedPostId,
                     onSaved = onClose,
                 )
             },
@@ -409,5 +459,39 @@ fun QuickAddScreen(
             Text("${stringResource(R.string.add_save)} · ${amountCents.format(state.currency)}")
         }
         Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (showNewPost) {
+        AlertDialog(
+            onDismissRequest = { showNewPost = false },
+            title = { Text(stringResource(R.string.posts_add)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = newPostLabel,
+                        onValueChange = { newPostLabel = it },
+                        label = { Text(stringResource(R.string.posts_label)) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = newPostCategory,
+                        onValueChange = { newPostCategory = it },
+                        label = { Text(stringResource(R.string.common_category)) },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newPostLabel.isNotBlank()) {
+                        viewModel.addExpensePost(newPostLabel.trim(), newPostCategory.trim()) { id -> selectedPostId = id }
+                        showNewPost = false
+                    }
+                }) { Text(stringResource(R.string.common_add)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewPost = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
     }
 }

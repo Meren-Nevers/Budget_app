@@ -108,6 +108,7 @@ data class TransactionEntity(
     val paymentMethod: PaymentMethod = PaymentMethod.CARD,
     val recurring: Boolean = false,
     val attachmentUri: String? = null,
+    val expensePostId: Long? = null,
 )
 
 enum class AccountType { LIVRET_A, LDD, PEA, ASSURANCE_VIE, IMMOBILIER, CRYPTO, AUTRE }
