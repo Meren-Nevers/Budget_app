@@ -286,9 +286,9 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
             keep(db.transferDao().all()) { it.profileId }.map {
                 listOf(it.profileId.toString(), day(it.epochDay), it.fromEnvelopeId.toString(), it.toEnvelopeId.toString(), eur(it.amount), it.note)
             })
-        out += "opérations" to (listOf(listOf("date", "montant", "type", "note", "moyen_paiement", "récurrent", "enveloppe_id", "compte_id", "poste_id", "pièce_jointe")) +
+        out += "opérations" to (listOf(listOf("profil", "date", "montant", "type", "note", "moyen_paiement", "récurrent", "enveloppe_id", "compte_id", "poste_id", "pièce_jointe")) +
             keep(db.transactionDao().all()) { it.profileId }.sortedBy { it.epochDay }.map {
-                listOf(day(it.epochDay), eur(it.amount), it.type.name, it.note, it.paymentMethod.name, bool(it.recurring), it.envelopeId?.toString() ?: "", it.accountId?.toString() ?: "", it.expensePostId?.toString() ?: "", it.attachmentUri ?: "")
+                listOf(it.profileId.toString(), day(it.epochDay), eur(it.amount), it.type.name, it.note, it.paymentMethod.name, bool(it.recurring), it.envelopeId?.toString() ?: "", it.accountId?.toString() ?: "", it.expensePostId?.toString() ?: "", it.attachmentUri ?: "")
             })
         out += "comptes" to (listOf(listOf("id", "profil", "type", "nom", "solde", "taux_annuel_%", "objectif", "échéance", "icône", "couleur")) +
             keep(db.accountDao().all()) { it.profileId }.map {
@@ -321,6 +321,140 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
         val baos = java.io.ByteArrayOutputStream()
         XlsxWriter.write(exportTables(), baos)
         return baos.toByteArray()
+    }
+
+    fun previewForPayload(payload: ExportPayload): ImportPreview = ImportPreview(
+        profileCount = payload.profiles.size,
+        monthCount = payload.months.size,
+        operationCount = payload.transactions.size + payload.transfers.size,
+        checksumValid = true,
+    )
+
+    fun xlsxToPayload(bytes: ByteArray): ExportPayload? =
+        runCatching { buildPayload(XlsxReader.read(bytes)) }.getOrNull()
+
+    private fun norm(name: String): String = name.lowercase().replace(' ', '_')
+
+    private fun g(m: Map<String, String>, vararg keys: String): String =
+        keys.firstNotNullOfOrNull { m[it] }?.takeIf { it.isNotBlank() } ?: ""
+
+    private fun gId(m: Map<String, String>, vararg keys: String): Long = g(m, *keys).toLongOrNull() ?: 0L
+
+    private fun gCents(m: Map<String, String>, vararg keys: String): Long =
+        g(m, *keys).replace(',', '.').toDoubleOrNull()?.let { kotlin.math.roundToLong(it * 100.0) } ?: 0L
+
+    private fun gDouble(m: Map<String, String>, vararg keys: String): Double =
+        g(m, *keys).replace(',', '.').toDoubleOrNull() ?: 0.0
+
+    private fun gBool(m: Map<String, String>, vararg keys: String): Boolean {
+        val v = g(m, *keys).lowercase()
+        return v == "oui" || v == "true" || v == "1" || v == "yes"
+    }
+
+    private fun gEpochDay(m: Map<String, String>, vararg keys: String): Long {
+        val s = g(m, *keys)
+        if (s.isBlank()) return 0L
+        if (Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(s)) {
+            return runCatching { LocalDate.parse(s).toEpochDay() }.getOrDefault(0L)
+        }
+        g(m, *keys).replace(',', '.').toDoubleOrNull()?.let { serial ->
+            return java.time.LocalDate.of(1899, 12, 30).plusDays(serial.toLong()).toEpochDay()
+        }
+        return 0L
+    }
+
+    private fun gEpochDayOrNull(m: Map<String, String>, vararg keys: String): Long? {
+        val s = g(m, *keys)
+        if (s.isBlank()) return null
+        return gEpochDay(m, *keys)
+    }
+
+    private fun gIdOrNull(m: Map<String, String>, vararg keys: String): Long? {
+        val s = g(m, *keys)
+        return if (s.isBlank()) null else s.toLongOrNull()
+    }
+
+    private fun gEpochMs(m: Map<String, String>, vararg keys: String): Long {
+        val s = g(m, *keys)
+        if (s.isBlank()) return System.currentTimeMillis()
+        if (Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(s)) {
+            return runCatching {
+                LocalDate.parse(s).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            }.getOrDefault(System.currentTimeMillis())
+        }
+        return s.toLongOrNull() ?: System.currentTimeMillis()
+    }
+
+    private fun buildPayload(tables: List<Pair<String, List<List<String>>>>): ExportPayload {
+        val sheets = mutableMapOf<String, List<Map<String, String>>>()
+        for ((name, rows) in tables) {
+            if (rows.size < 2) continue
+            val header = rows.first().map { it.trim().lowercase() }
+            sheets[norm(name)] = rows.drop(1)
+                .filter { r -> r.any { it.isNotBlank() } }
+                .map { row -> header.mapIndexedNotNull { i, h -> if (h.isNotBlank()) h to (row.getOrNull(i) ?: "") }.toMap() }
+        }
+        fun rows(name: String): List<Map<String, String>> = sheets[norm(name)] ?: emptyList()
+
+        val profiles = rows("profils").map { m ->
+            ProfileDto(gId(m, "id"), g(m, "nom").ifBlank { "Profil" }, 0L, g(m, "devise").ifBlank { "EUR" }, gEpochMs(m, "créé_le", "cree_le"))
+        }
+        val defaultPid = profiles.firstOrNull()?.id ?: 0L
+
+        return ExportPayload(
+            profiles = profiles,
+            settings = rows("paramètres").map { m ->
+                SettingsDto(gId(m, "profil"), g(m, "thème", "theme").ifBlank { "system" }, g(m, "langue").ifBlank { "fr" }, gBool(m, "sauvegarde_auto"), g(m, "dossier_export").ifBlank { null })
+            },
+            months = rows("mois").map { m ->
+                MonthDto(gId(m, "profil"), gId(m, "année", "annee").toInt(), gId(m, "mois").toInt(), gCents(m, "revenus_total"), gCents(m, "charges_total"), gCents(m, "épargne_prévue", "epargne_prevue"), gBool(m, "clôturé", "cloture"))
+            },
+            incomes = rows("revenus").map { m ->
+                IncomeDto(gId(m, "profil"), gId(m, "année", "annee").toInt(), gId(m, "mois").toInt(), g(m, "libellé", "libelle"), gCents(m, "montant"))
+            },
+            charges = rows("charges").map { m ->
+                ChargeDto(gId(m, "profil"), g(m, "libellé", "libelle"), gCents(m, "montant"), gId(m, "jour").toInt().coerceIn(1, 31))
+            },
+            envelopes = rows("enveloppes").map { m ->
+                EnvelopeDto(gId(m, "id"), gId(m, "profil"), g(m, "nom"), g(m, "icône", "icone").ifBlank { "wallet" }, g(m, "couleur").ifBlank { "#3D5AFE" }, g(m, "catégorie", "categorie").ifBlank { "divers" }, gCents(m, "montant_défaut"), gBool(m, "archivé", "archivee"), gBool(m, "report"), gBool(m, "partagée", "partagee"), gIdOrNull(m, "parent_id"))
+            },
+            allocations = rows("allocations").map { m ->
+                AllocationDto(gId(m, "profil"), gId(m, "année", "annee").toInt(), gId(m, "mois").toInt(), gId(m, "enveloppe_id"), gCents(m, "montant"))
+            },
+            transfers = rows("transferts").map { m ->
+                TransferDto(gId(m, "profil"), gEpochDay(m, "date"), gId(m, "depuis_enveloppe"), gId(m, "vers_enveloppe"), gCents(m, "montant"), g(m, "note"))
+            },
+            transactions = rows("opérations", "operations").map { m ->
+                TransactionDto(
+                    profileId = gId(m, "profil").let { if (it == 0L) defaultPid else it },
+                    epochDay = gEpochDay(m, "date"),
+                    amount = gCents(m, "montant"),
+                    type = g(m, "type").ifBlank { "EXPENSE" },
+                    envelopeId = gIdOrNull(m, "enveloppe_id"),
+                    accountId = gIdOrNull(m, "compte_id"),
+                    note = g(m, "note"),
+                    paymentMethod = g(m, "moyen_paiement").ifBlank { "CARD" },
+                    recurring = gBool(m, "récurrent", "recurrent"),
+                    attachmentUri = g(m, "pièce_jointe", "piece_jointe").ifBlank { null },
+                    expensePostId = gIdOrNull(m, "poste_id"),
+                )
+            },
+            accounts = rows("comptes").map { m ->
+                AccountDto(gId(m, "id"), gId(m, "profil"), g(m, "type").ifBlank { "AUTRE" }, g(m, "nom"), gCents(m, "solde"), gDouble(m, "taux_annuel_%", "taux_annuel"), gCentsOrNull(m, "objectif"), gEpochDayOrNull(m, "échéance", "echeance"), g(m, "icône", "icone").ifBlank { "savings" }, g(m, "couleur").ifBlank { "#00897B" })
+            },
+            savingsPlans = rows("épargne_prévue", "epargne_prevue").map { m ->
+                SavingsPlanDto(gId(m, "profil"), gId(m, "année", "annee").toInt(), gId(m, "mois").toInt(), gId(m, "compte_id"), gCents(m, "montant"))
+            },
+            expensePosts = rows("postes_dépense", "postes_depense").map { m ->
+                ExpensePostDto(gId(m, "id"), gId(m, "profil"), gEpochDay(m, "date"), g(m, "libellé", "libelle"), gCents(m, "montant"), g(m, "catégorie", "categorie").ifBlank { "divers" })
+            },
+        )
+    }
+
+    private fun gCentsOrNull(m: Map<String, String>, vararg keys: String): Long? {
+        val s = g(m, *keys)
+        if (s.isBlank()) return null
+        return gCents(m, *keys)
     }
 
     fun transactionsToCsv(transactions: List<TransactionEntity>): String {

@@ -45,6 +45,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merennevers.budget.R
 import com.merennevers.budget.data.db.SettingsEntity
+import com.merennevers.budget.data.exporter.ExportPayload
 import com.merennevers.budget.data.exporter.ExportService
 import com.merennevers.budget.data.exporter.ImportPreview
 import com.merennevers.budget.data.exporter.MergeStrategy
@@ -66,6 +67,12 @@ import javax.inject.Inject
 data class ImportExportUiState(
     val settings: SettingsEntity? = null,
     val profileId: Long? = null,
+)
+
+data class PendingImport(
+    val preview: ImportPreview,
+    val rawJson: String?,
+    val payload: ExportPayload?,
 )
 
 @HiltViewModel
@@ -120,19 +127,25 @@ class ImportExportViewModel @Inject constructor(
         }
     }
 
-    fun importFile(context: Context, uri: Uri): Pair<ImportPreview, String>? {
+    fun importFile(context: Context, uri: Uri): PendingImport? {
         return runCatching {
-            val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                ?: return null
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+            if (bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+                val payload = exportService.xlsxToPayload(bytes)
+                if (payload != null) return PendingImport(exportService.previewForPayload(payload), null, payload)
+                return null
+            }
+            val raw = bytes.toString(Charsets.UTF_8)
             val file = exportService.decodeFile(raw)
-            exportService.preview(file) to raw
+            PendingImport(exportService.preview(file), raw, null)
         }.getOrNull()
     }
 
-    fun applyImport(raw: String, strategy: MergeStrategy, onDone: (Boolean) -> Unit) {
+    fun applyImport(pending: PendingImport, strategy: MergeStrategy, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val file = exportService.decodeFile(raw)
-            val payload = exportService.parsePayload(file)
+            val payload = pending.payload ?: runCatching {
+                exportService.parsePayload(exportService.decodeFile(pending.rawJson ?: ""))
+            }.getOrNull()
             if (payload == null) {
                 onDone(false)
                 return@launch
@@ -182,7 +195,7 @@ fun ImportExportScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var preview by remember { mutableStateOf<Pair<ImportPreview, String>?>(null) }
+    var preview by remember { mutableStateOf<PendingImport?>(null) }
     var strategy by remember { mutableStateOf(MergeStrategy.MERGE) }
     var importOk by remember { mutableStateOf<Boolean?>(null) }
 
@@ -261,7 +274,7 @@ fun ImportExportScreen(
                     ) { Text(stringResource(R.string.io_export_xlsx)) }
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
-                        onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        onClick = { importLauncher.launch(arrayOf("application/json", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/zip", "application/octet-stream", "text/csv", "text/comma-separated-values")) },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.io_import)) }
                 }
@@ -302,7 +315,8 @@ fun ImportExportScreen(
     }
 
     if (preview != null) {
-        val (p, raw) = preview!!
+        val pending = preview!!
+        val p = pending.preview
         AlertDialog(
             onDismissRequest = { preview = null },
             title = { Text(stringResource(R.string.io_import)) },
@@ -343,7 +357,7 @@ fun ImportExportScreen(
             confirmButton = {
                 TextButton(
                     enabled = p.checksumValid,
-                    onClick = { viewModel.applyImport(raw, strategy) { ok -> importOk = ok } },
+                    onClick = { viewModel.applyImport(pending, strategy) { ok -> importOk = ok } },
                 ) { Text(stringResource(R.string.common_save)) }
             },
             dismissButton = { TextButton(onClick = { preview = null }) { Text(stringResource(R.string.common_cancel)) } },
