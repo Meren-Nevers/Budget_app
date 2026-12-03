@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Budget</string>
+
+    <string name="tab_home">Accueil</string>
+    <string name="tab_analysis">Analyse</string>
+    <string name="tab_more">Plus</string>
+    <string name="tab_wealth">Patrimoine</string>
+    <string name="quick_add">Saisie rapide</string>
+
+    <string name="home_remaining_to_live">Reste à vivre</string>
+    <string name="home_to_allocate">À répartir ce mois</string>
+    <string name="home_allocate_now">Répartir maintenant</string>
+    <string name="home_budgets">Budgets du mois</string>
+    <string name="home_upcoming">Prochains prélèvements</string>
+    <string name="home_wealth">Patrimoine total</string>
+    <string name="home_vs_last_month">vs mois dernier</string>
+    <string name="home_alert_budget">%1$s à %2$d %%</string>
+    <string name="home_days">dans %1$d j</string>
+    <string name="home_tomorrow">demain</string>
+    <string name="home_today">aujourd\'hui</string>
+
+    <string name="add_amount">Montant</string>
+    <string name="add_expense">Dépense</string>
+    <string name="add_income">Revenu</string>
+    <string name="add_budget">Budget</string>
+    <string name="add_budget_refund">Budget (un revenu ici = remboursement sur ce budget)</string>
+    <string name="add_savings_account">Compte épargne</string>
+    <string name="add_expense_post">Poste de dépense (optionnel)</string>
+    <string name="add_date">Date</string>
+    <string name="add_note">Note</string>
+    <string name="add_payment_method">Moyen de paiement</string>
+    <string name="add_recurring">Récurrente</string>
+    <string name="add_voice">Saisie vocale</string>
+    <string name="add_photo">Photo du justificatif</string>
+    <string name="add_save">Enregistrer</string>
+    <string name="add_today">Aujourd\'hui</string>
+    <string name="add_listen">Écouter le montant</string>
+
+    <string name="alloc_title">Répartition</string>
+    <string name="alloc_incomes">Revenus</string>
+    <string name="alloc_charges">Charges</string>
+    <string name="alloc_savings">Épargne planifiée</string>
+    <string name="alloc_remaining">Reste à répartir</string>
+    <string name="alloc_suggestions">Suggestions (basées sur le mois dernier)</string>
+    <string name="alloc_left">Restant</string>
+    <string name="alloc_to_savings">Placer en épargne</string>
+    <string name="alloc_leave_unallocated">Laisser non réparti</string>
+    <string name="alloc_validate">Valider le mois</string>
+    <string name="alloc_new_budget">Nouveau budget</string>
+    <string name="alloc_last_month_suggestion">Le mois dernier : %1$s</string>
+
+    <string name="analysis_title">Analyse</string>
+    <string name="analysis_vs_prev">vs M-1</string>
+    <string name="analysis_vs_last_year">vs N-1</string>
+    <string name="analysis_expenses">Dépenses</string>
+    <string name="analysis_savings_rate">Taux d\'épargne</string>
+    <string name="analysis_best_month">Meilleur mois</string>
+    <string name="analysis_worst_month">Pire mois</string>
+    <string name="analysis_top_increase">Top hausses</string>
+    <string name="analysis_top_decrease">Top baisses</string>
+    <string name="analysis_yearly">Comparaison annuelle</string>
+    <string name="analysis_story">Rapport mensuel</string>
+    <string name="analysis_share_image">Partager en image</string>
+    <string name="analysis_share_pdf">Exporter en PDF</string>
+    <string name="analysis_by_category">Par catégorie</string>
+    <string name="analysis_by_post_category">Par catégorie de poste</string>
+    <string name="analysis_monthly_avg">Moyenne mensuelle</string>
+
+    <string name="wealth_title">Patrimoine</string>
+    <string name="wealth_total">Patrimoine total</string>
+    <string name="wealth_evolution">Évolution</string>
+    <string name="wealth_distribution">Répartition de l\'épargne</string>
+    <string name="account_movements">Mouvements</string>
+    <string name="account_no_movements">Aucun mouvement sur ce compte.</string>
+    <string name="wealth_goals">Objectifs</string>
+    <string name="wealth_monthly_effort">encore %1$s /mois</string>
+    <string name="wealth_annual_rate">Rendement annuel estimé</string>
+
+    <string name="more_profile">Profil</string>
+    <string name="more_profiles">Profils</string>
+    <string name="profiles_new">Nouveau profil</string>
+    <string name="more_wealth">Patrimoine</string>
+    <string name="more_budgets">Budgets enveloppes</string>
+    <string name="more_transactions">Opérations</string>
+    <string name="more_expense_posts">Postes de dépense</string>
+    <string name="posts_title">Postes de dépense</string>
+    <string name="posts_add">Nouveau poste</string>
+    <string name="posts_label">Libellé</string>
+    <string name="posts_edit">Modifier le poste</string>
+    <string name="posts_label_hint">Nom du poste (ex. « Courses »)</string>
+    <string name="posts_category_hint">Catégorie de regroupement (ex. « Alimentation »)</string>
+    <string name="posts_empty">Aucun poste de dépense ce mois-ci.</string>
+    <string name="posts_by_category">Par catégorie ce mois</string>
+    <string name="posts_amount_optional">Montant (optionnel — laisser vide = simple étiquette)</string>
+    <string name="posts_assigned_month">Dépenses associées ce mois : %1$s</string>
+    <string name="tx_post_label">poste : %1$s</string>
+    <string name="more_import_export">Import / Export</string>
+    <string name="more_settings">Paramètres</string>
+    <string name="more_lock">Verrouillage PIN / empreinte</string>
+    <string name="more_delete_profile">Effacer ce profil (sécurisé)</string>
+    <string name="more_privacy">Vos données ne quittent jamais l\'appareil sans votre action.</string>
+
+    <string name="io_export_all">Exporter tout l\'appareil</string>
+    <string name="io_export_profile">Exporter ce profil seul</string>
+    <string name="io_export_csv">Exporter les opérations en CSV</string>
+    <string name="io_export_csv_all">Exporter CSV complet (toutes les données)</string>
+    <string name="io_export_xlsx">Exporter XLSX — toutes les données, une feuille par table (Excel)</string>
+    <string name="io_import">Importer un fichier (JSON signé ou XLSX)</string>
+    <string name="io_preview_contains">Ce fichier contient %1$d mois, %2$d profils, %3$d opérations</string>
+    <string name="io_duplicates">Doublons</string>
+    <string name="io_merge">Fusionner</string>
+    <string name="io_overwrite">Écraser</string>
+    <string name="io_ignore">Ignorer</string>
+    <string name="io_checksum_ok">Signature vérifiée (SHA-256)</string>
+    <string name="io_checksum_bad">Fichier invalide : somme de contrôle incorrecte</string>
+    <string name="io_auto_backup">Sauvegarde automatique locale</string>
+    <string name="io_auto_export">Export automatique mensuel</string>
+    <string name="io_choose_folder">Dossier d\'export</string>
+
+    <string name="onboarding_welcome">Bienvenue dans Budget</string>
+    <string name="onboarding_p1">Suivez revenus, charges et dépenses quotidiennes en quelques secondes.</string>
+    <string name="onboarding_p2">Répartissez votre reste à répartir entre budgets enveloppes et épargne.</string>
+    <string name="onboarding_p3">Comparez chaque mois au mois précédent et à l\'année précédente.</string>
+    <string name="onboarding_demo">Charger des données de démonstration (14 mois)</string>
+    <string name="onboarding_start">Commencer</string>
+    <string name="onboarding_name">Nom du profil</string>
+
+    <string name="lock_title">Verrouillé</string>
+    <string name="lock_enter_pin">Entrez votre code PIN</string>
+    <string name="lock_wrong_pin">Code incorrect</string>
+    <string name="lock_biometric">Déverrouiller avec l\'empreinte</string>
+
+    <string name="common_save">Enregistrer</string>
+    <string name="common_cancel">Annuler</string>
+    <string name="common_edit">Modifier</string>
+    <string name="common_delete">Supprimer</string>
+    <string name="common_add">Ajouter</string>
+    <string name="common_search">Rechercher</string>
+    <string name="common_empty_transactions">Aucune opération. Touchez + pour saisir votre première dépense.</string>
+    <string name="common_empty_budgets">Aucun budget. Créez votre première enveloppe.</string>
+    <string name="common_name">Nom</string>
+    <string name="common_amount">Montant</string>
+    <string name="common_category">Catégorie</string>
+    <string name="common_color">Couleur</string>
+    <string name="common_icon">Icône</string>
+    <string name="common_default_amount">Montant mensuel par défaut</string>
+    <string name="common_archived">Archivé</string>
+    <string name="common_rollover">Reporter le solde</string>
+    <string name="common_shared">Partagé</string>
+    <string name="common_transfer">Transfert entre budgets</string>
+    <string name="common_from">Depuis</string>
+    <string name="common_to">Vers</string>
+    <string name="common_close_month">Clôturer le mois</string>
+    <string name="common_month_closed">Mois clôturé</string>
+    <string name="common_filter_period">Période</string>
+    <string name="common_filter_budget">Budget</string>
+    <string name="common_all">Tout</string>
+    <string name="common_none">Aucun</string>
+
+    <string name="settings_currency">Devise</string>
+    <string name="settings_theme">Thème</string>
+    <string name="settings_theme_system">Système</string>
+    <string name="settings_theme_light">Clair</string>
+    <string name="settings_theme_dark">Sombre</string>
+    <string name="settings_language">Langue</string>
+
+    <string name="widget_add_expense">Ajouter une dépense</string>
+    <string name="widget_remaining">Reste à vivre</string>
+</resources>
