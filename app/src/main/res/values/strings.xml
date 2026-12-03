@@ -82,6 +82,9 @@
     <string name="posts_title">Postes de dépense</string>
     <string name="posts_add">Nouveau poste</string>
     <string name="posts_label">Libellé</string>
+    <string name="posts_edit">Modifier le poste</string>
+    <string name="posts_label_hint">Nom du poste (ex. « Courses »)</string>
+    <string name="posts_category_hint">Catégorie de regroupement (ex. « Alimentation »)</string>
     <string name="posts_empty">Aucun poste de dépense ce mois-ci.</string>
     <string name="posts_by_category">Par catégorie ce mois</string>
     <string name="posts_amount_optional">Montant (optionnel — laisser vide = simple étiquette)</string>

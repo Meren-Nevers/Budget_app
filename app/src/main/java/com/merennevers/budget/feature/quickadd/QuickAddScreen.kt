@@ -470,13 +470,13 @@ fun QuickAddScreen(
                     OutlinedTextField(
                         value = newPostLabel,
                         onValueChange = { newPostLabel = it },
-                        label = { Text(stringResource(R.string.posts_label)) },
+                        label = { Text(stringResource(R.string.posts_label_hint)) },
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = newPostCategory,
                         onValueChange = { newPostCategory = it },
-                        label = { Text(stringResource(R.string.common_category)) },
+                        label = { Text(stringResource(R.string.posts_category_hint)) },
                         singleLine = true,
                     )
                 }

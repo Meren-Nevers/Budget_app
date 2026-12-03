@@ -158,6 +158,10 @@ class ExpensePostsViewModel @Inject constructor(
     fun delete(post: ExpensePostEntity) {
         viewModelScope.launch { repo.deleteExpensePost(post) }
     }
+
+    fun updatePost(post: ExpensePostEntity) {
+        viewModelScope.launch { repo.updateExpensePost(post) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -174,6 +178,7 @@ fun ExpensePostsScreen(
     var category by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var editingPost by remember { mutableStateOf<ExpensePostEntity?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -194,6 +199,7 @@ fun ExpensePostsScreen(
                     Text(state.monthLabel, style = MaterialTheme.typography.bodyLarge)
                     IconButton(onClick = { viewModel.nextMonth() }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null) }
                     IconButton(onClick = {
+                        editingPost = null
                         label = ""
                         amountText = ""
                         category = ""
@@ -228,6 +234,14 @@ fun ExpensePostsScreen(
         }
         items(state.posts, key = { it.id }) { post ->
             Card(
+                onClick = {
+                    editingPost = post
+                    label = post.label
+                    amountText = if (post.amount > 0) String.format(Locale.FRANCE, "%.2f", post.amount / 100.0).replace('.', ',') else ""
+                    category = post.category
+                    selectedDate = LocalDate.ofEpochDay(post.epochDay)
+                    showDialog = true
+                },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
                 shape = RoundedCornerShape(12.dp),
             ) {
@@ -291,14 +305,14 @@ fun ExpensePostsScreen(
 
     if (showDialog) {
         AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text(stringResource(R.string.posts_add)) },
+            onDismissRequest = { showDialog = false; editingPost = null },
+            title = { Text(stringResource(if (editingPost != null) R.string.posts_edit else R.string.posts_add)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = label,
                         onValueChange = { label = it },
-                        label = { Text(stringResource(R.string.posts_label)) },
+                        label = { Text(stringResource(R.string.posts_label_hint)) },
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -310,7 +324,7 @@ fun ExpensePostsScreen(
                     OutlinedTextField(
                         value = category,
                         onValueChange = { category = it },
-                        label = { Text(stringResource(R.string.common_category)) },
+                        label = { Text(stringResource(R.string.posts_category_hint)) },
                         singleLine = true,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -326,13 +340,26 @@ fun ExpensePostsScreen(
                     val pid = profileId ?: return@TextButton
                     val amount = amountText.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
                     if (label.isNotBlank()) {
-                        viewModel.addPost(pid, label.trim(), amount.coerceAtLeast(0L), selectedDate.toEpochDay(), category.trim())
+                        val editing = editingPost
+                        if (editing != null) {
+                            viewModel.updatePost(
+                                editing.copy(
+                                    label = label.trim(),
+                                    amount = amount.coerceAtLeast(0L),
+                                    epochDay = selectedDate.toEpochDay(),
+                                    category = category.trim().ifBlank { "divers" },
+                                )
+                            )
+                        } else {
+                            viewModel.addPost(pid, label.trim(), amount.coerceAtLeast(0L), selectedDate.toEpochDay(), category.trim())
+                        }
+                        editingPost = null
                         showDialog = false
                     }
-                }) { Text(stringResource(R.string.common_add)) }
+                }) { Text(stringResource(if (editingPost != null) R.string.common_save else R.string.common_add)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(onClick = { showDialog = false; editingPost = null }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
