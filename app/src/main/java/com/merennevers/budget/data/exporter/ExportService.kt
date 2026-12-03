@@ -19,6 +19,7 @@ import com.merennevers.budget.domain.Checksum
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import kotlin.math.roundToLong
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -341,7 +342,7 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
     private fun gId(m: Map<String, String>, vararg keys: String): Long = g(m, *keys).toLongOrNull() ?: 0L
 
     private fun gCents(m: Map<String, String>, vararg keys: String): Long =
-        g(m, *keys).replace(',', '.').toDoubleOrNull()?.let { kotlin.math.roundToLong(it * 100.0) } ?: 0L
+        g(m, *keys).replace(',', '.').toDoubleOrNull()?.let { roundToLong(it * 100.0) } ?: 0L
 
     private fun gDouble(m: Map<String, String>, vararg keys: String): Double =
         g(m, *keys).replace(',', '.').toDoubleOrNull() ?: 0.0
@@ -392,9 +393,9 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
             val header = rows.first().map { it.trim().lowercase() }
             sheets[norm(name)] = rows.drop(1)
                 .filter { r -> r.any { it.isNotBlank() } }
-                .map { row -> header.mapIndexedNotNull { i, h -> if (h.isNotBlank()) h to (row.getOrNull(i) ?: "") }.toMap() }
+                .map { row -> header.mapIndexedNotNull { i, h -> if (h.isNotBlank()) h to (row.getOrNull(i) ?: "") else null }.toMap() }
         }
-        fun rows(name: String): List<Map<String, String>> = sheets[norm(name)] ?: emptyList()
+        fun rows(vararg names: String): List<Map<String, String>> = names.firstNotNullOfOrNull { sheets[norm(it)] } ?: emptyList()
 
         val profiles = rows("profils").map { m ->
             ProfileDto(gId(m, "id"), g(m, "nom").ifBlank { "Profil" }, 0L, g(m, "devise").ifBlank { "EUR" }, gEpochMs(m, "créé_le", "cree_le"))
