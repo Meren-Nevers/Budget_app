@@ -292,7 +292,7 @@ interface TransactionDao {
             "LEFT JOIN expense_posts p ON p.id = t.expensePostId " +
             "LEFT JOIN envelopes e ON e.id = t.envelopeId " +
             "WHERE t.profileId = :profileId AND (t.envelopeId IS NOT NULL OR t.expensePostId IS NOT NULL) " +
-            "GROUP BY year, month, category ORDER BY year, month"
+            "GROUP BY year, month, COALESCE(p.category, e.category, 'divers') ORDER BY year, month"
     )
     fun observeCategoryTotals(profileId: Long): Flow<List<CategoryTotalsRow>>
 
