@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Lock
@@ -48,6 +49,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merennevers.budget.R
 import com.merennevers.budget.data.db.EnvelopeEntity
+import com.merennevers.budget.data.db.ProfileEntity
 import com.merennevers.budget.data.db.ExpensePostEntity
 import com.merennevers.budget.data.db.TransactionEntity
 import com.merennevers.budget.data.db.TransferEntity
@@ -96,6 +98,7 @@ fun MoreScreen(
                 modifier = Modifier.padding(16.dp),
             )
         }
+        item { ProfilesSection() }
         item {
             val entries = listOf(
                 Triple(stringResource(R.string.more_wealth), Icons.Default.AccountBalanceWallet, onOpenWealth),
@@ -144,6 +147,108 @@ fun MoreScreen(
                 modifier = Modifier.padding(16.dp),
             )
         }
+    }
+}
+
+@HiltViewModel
+class ProfilesViewModel @Inject constructor(
+    private val repo: BudgetRepository,
+    private val prefs: AppPreferences,
+) : ViewModel() {
+
+    val profiles: StateFlow<List<ProfileEntity>> = repo.profiles
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val activeId: StateFlow<Long?> = prefs.activeProfileId
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun switchTo(id: Long) {
+        viewModelScope.launch {
+            prefs.setActiveProfileId(id)
+            val target = repo.profileSnapshot(id)
+            if (target?.pinHash != null) prefs.setLocked(true)
+        }
+    }
+
+    fun create(name: String) {
+        viewModelScope.launch {
+            val id = repo.createProfile(
+                ProfileEntity(
+                    name = name.trim().ifBlank { "Profil ${profiles.value.size + 1}" },
+                    colorSeed = System.currentTimeMillis(),
+                    currency = "EUR",
+                    createdAt = System.currentTimeMillis(),
+                )
+            )
+            prefs.setActiveProfileId(id)
+        }
+    }
+}
+
+@Composable
+fun ProfilesSection(viewModel: ProfilesViewModel = hiltViewModel()) {
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val activeId by viewModel.activeId.collectAsStateWithLifecycle()
+    var showNew by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            text = stringResource(R.string.more_profiles),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+        profiles.forEach { p ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { if (p.id != activeId) viewModel.switchTo(p.id) }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (p.id == activeId) "●" else "○", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = p.name + if (p.pinHash != null) " 🔒" else "",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { newName = ""; showNew = true }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text("+ " + stringResource(R.string.profiles_new), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp))
+        }
+    }
+
+    if (showNew) {
+        AlertDialog(
+            onDismissRequest = { showNew = false },
+            title = { Text(stringResource(R.string.profiles_new)) },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text(stringResource(R.string.common_name)) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.create(newName)
+                    showNew = false
+                }) { Text(stringResource(R.string.common_add)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNew = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
     }
 }
 

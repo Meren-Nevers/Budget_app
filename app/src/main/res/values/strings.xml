@@ -78,6 +78,8 @@
     <string name="wealth_annual_rate">Rendement annuel estimé</string>
 
     <string name="more_profile">Profil</string>
+    <string name="more_profiles">Profils</string>
+    <string name="profiles_new">Nouveau profil</string>
     <string name="more_wealth">Patrimoine</string>
     <string name="more_budgets">Budgets enveloppes</string>
     <string name="more_transactions">Opérations</string>
