@@ -24,6 +24,7 @@
     <string name="add_expense">Dépense</string>
     <string name="add_income">Revenu</string>
     <string name="add_budget">Budget</string>
+    <string name="add_budget_refund">Budget (un revenu ici = remboursement sur ce budget)</string>
     <string name="add_savings_account">Compte épargne</string>
     <string name="add_expense_post">Poste de dépense (optionnel)</string>
     <string name="add_date">Date</string>

@@ -241,8 +241,8 @@ interface TransactionDao {
     suspend fun getTotals(profileId: Long, startDay: Long, endDay: Long): MonthFlowTotals
 
     @Query(
-        "SELECT envelopeId, COALESCE(SUM(amount), 0) AS total FROM transactions " +
-            "WHERE profileId = :profileId AND type = 'EXPENSE' AND envelopeId IS NOT NULL " +
+        "SELECT envelopeId, COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE -amount END), 0) AS total FROM transactions " +
+            "WHERE profileId = :profileId AND envelopeId IS NOT NULL " +
             "AND epochDay BETWEEN :startDay AND :endDay GROUP BY envelopeId"
     )
     fun spendByEnvelope(profileId: Long, startDay: Long, endDay: Long): Flow<List<EnvelopeSpend>>
@@ -286,9 +286,9 @@ interface TransactionDao {
     @Query(
         "SELECT CAST(strftime('%Y', t.epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
             "CAST(strftime('%m', t.epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
-            "e.category AS category, COALESCE(SUM(t.amount), 0) AS total " +
+            "e.category AS category, COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount ELSE -t.amount END), 0) AS total " +
             "FROM transactions t JOIN envelopes e ON e.id = t.envelopeId " +
-            "WHERE t.profileId = :profileId AND t.type = 'EXPENSE' " +
+            "WHERE t.profileId = :profileId AND t.envelopeId IS NOT NULL " +
             "GROUP BY year, month, e.category ORDER BY year, month"
     )
     fun observeCategoryTotals(profileId: Long): Flow<List<CategoryTotalsRow>>

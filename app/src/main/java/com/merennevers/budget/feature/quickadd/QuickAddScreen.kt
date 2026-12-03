@@ -135,7 +135,7 @@ class QuickAddViewModel @Inject constructor(
             val pid = profileId.first() ?: return@launch
             val type = if (mode == AddMode.INCOME) TxType.INCOME else TxType.EXPENSE
             val targetAccount = if (mode == AddMode.SAVINGS) accountId else null
-            val targetEnvelope = if (mode == AddMode.EXPENSE) envelopeId else null
+            val targetEnvelope = if (mode == AddMode.SAVINGS) null else envelopeId
             repo.addTransaction(
                 TransactionEntity(
                     profileId = pid,
@@ -353,7 +353,14 @@ fun QuickAddScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        Text(text = if (mode == AddMode.SAVINGS) stringResource(R.string.add_savings_account) else stringResource(R.string.add_budget), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = when (mode) {
+                AddMode.SAVINGS -> stringResource(R.string.add_savings_account)
+                AddMode.INCOME -> stringResource(R.string.add_budget_refund)
+                else -> stringResource(R.string.add_budget)
+            },
+            style = MaterialTheme.typography.titleMedium,
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (mode == AddMode.SAVINGS) {
                 state.accounts.forEach { account ->
