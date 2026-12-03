@@ -27,6 +27,7 @@ import com.merennevers.budget.data.db.TransferDao
 import com.merennevers.budget.data.db.TransferEntity
 import com.merennevers.budget.data.db.AccountEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,6 +60,15 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
         db.monthDao().get(profileId, year, month)
 
     suspend fun upsertMonth(month: MonthEntity) = db.monthDao().upsert(month)
+
+    suspend fun ensurePastMonthSnapshot(profileId: Long, year: Int, month: Int) {
+        val now = java.time.LocalDate.now()
+        if (year > now.year || (year == now.year && month >= now.monthValue)) return
+        if (db.monthDao().get(profileId, year, month) != null) return
+        val incomeTotal = db.incomeDao().totalFlow(profileId, year, month).first()
+        val chargeTotal = db.chargeDao().totalFlow(profileId).first()
+        db.monthDao().upsert(MonthEntity(profileId, year, month, incomeTotal, chargeTotal, 0L, closed = true))
+    }
 
     fun incomes(profileId: Long, year: Int, month: Int): Flow<List<IncomeEntity>> =
         db.incomeDao().observe(profileId, year, month)

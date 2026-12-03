@@ -207,7 +207,7 @@ class HomeViewModel @Inject constructor(
     fun previousMonth() {
         val (y, m) = selectedMonth.value
         val d = LocalDate.of(y, m, 1).minusMonths(1)
-        selectedMonth.value = d.year to d.monthValue
+        selectMonth(d.year, d.monthValue)
     }
 
     fun nextMonth() {
@@ -215,7 +215,14 @@ class HomeViewModel @Inject constructor(
         val d = LocalDate.of(y, m, 1).plusMonths(1)
         val limit = LocalDate.now().plusMonths(12)
         if (d.year < limit.year || (d.year == limit.year && d.monthValue <= limit.monthValue)) {
-            selectedMonth.value = d.year to d.monthValue
+            selectMonth(d.year, d.monthValue)
+        }
+    }
+
+    private fun selectMonth(y: Int, m: Int) {
+        selectedMonth.value = y to m
+        viewModelScope.launch {
+            profileId.value?.let { repo.ensurePastMonthSnapshot(it, y, m) }
         }
     }
 }

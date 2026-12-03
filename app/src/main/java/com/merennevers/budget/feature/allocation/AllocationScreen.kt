@@ -1,5 +1,6 @@
 package com.merennevers.budget.feature.allocation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -154,7 +155,7 @@ class AllocationViewModel @Inject constructor(
     fun previousMonth() {
         val (y, m) = selectedMonth.value
         val d = LocalDate.of(y, m, 1).minusMonths(1)
-        selectedMonth.value = d.year to d.monthValue
+        selectMonth(d.year, d.monthValue)
     }
 
     fun nextMonth() {
@@ -162,7 +163,14 @@ class AllocationViewModel @Inject constructor(
         val d = LocalDate.of(y, m, 1).plusMonths(1)
         val limit = LocalDate.now().plusMonths(12)
         if (d.year < limit.year || (d.year == limit.year && d.monthValue <= limit.monthValue)) {
-            selectedMonth.value = d.year to d.monthValue
+            selectMonth(d.year, d.monthValue)
+        }
+    }
+
+    private fun selectMonth(y: Int, m: Int) {
+        selectedMonth.value = y to m
+        viewModelScope.launch {
+            profileId.value?.let { repo.ensurePastMonthSnapshot(it, y, m) }
         }
     }
 
@@ -182,6 +190,10 @@ class AllocationViewModel @Inject constructor(
         viewModelScope.launch { repo.deleteCharge(charge) }
     }
 
+    fun updateCharge(charge: ChargeEntity) {
+        viewModelScope.launch { repo.updateCharge(charge) }
+    }
+
     fun validate(
         pid: Long,
         year: Int,
@@ -194,7 +206,15 @@ class AllocationViewModel @Inject constructor(
         onDone: () -> Unit,
     ) {
         viewModelScope.launch {
-            repo.upsertMonth(MonthEntity(pid, year, month, incomeTotal, chargeTotal, plannedSavings, closed = false))
+            val now = LocalDate.now()
+            val isPast = year < now.year || (year == now.year && month < now.monthValue)
+            val existingMonth = repo.monthSnapshot(pid, year, month)
+            val monthRow = if (existingMonth != null && isPast) {
+                existingMonth.copy(plannedSavings = plannedSavings)
+            } else {
+                MonthEntity(pid, year, month, incomeTotal, chargeTotal, plannedSavings, closed = existingMonth?.closed ?: false)
+            }
+            repo.upsertMonth(monthRow)
             repo.setAllocations(pid, year, month, allocations)
             repo.setSavingsPlans(pid, year, month, plans)
             val firstDay = LocalDate.of(year, month, 1).toEpochDay()
@@ -224,6 +244,7 @@ fun AllocationScreen(
     var savingsText by remember(state.year, state.month) { mutableStateOf((state.plannedSavings / 100.0).toString().replace('.', ',')) }
     var showIncomeDialog by remember { mutableStateOf(false) }
     var showChargeDialog by remember { mutableStateOf(false) }
+    var editingCharge by remember { mutableStateOf<ChargeEntity?>(null) }
     var newIncomeLabel by remember { mutableStateOf("") }
     var newIncomeAmount by remember { mutableStateOf("") }
     var newChargeLabel by remember { mutableStateOf("") }
@@ -339,7 +360,16 @@ fun AllocationScreen(
 
             SectionTitle(stringResource(R.string.alloc_charges))
             state.charges.forEach { charge ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        editingCharge = charge
+                        newChargeLabel = charge.label
+                        newChargeAmount = if (charge.amount > 0) String.format(Locale.FRANCE, "%.2f", charge.amount / 100.0).replace('.', ',') else ""
+                        newChargeDay = charge.dayOfMonth.toString()
+                        showChargeDialog = true
+                    },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text("${charge.label} · j ${charge.dayOfMonth}", style = MaterialTheme.typography.bodyMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(charge.amount.format(state.currency), style = MaterialTheme.typography.bodyMedium)
@@ -347,7 +377,13 @@ fun AllocationScreen(
                     }
                 }
             }
-            TextButton(onClick = { showChargeDialog = true }) { Text("+ ${stringResource(R.string.alloc_charges)}") }
+            TextButton(onClick = {
+                editingCharge = null
+                newChargeLabel = ""
+                newChargeAmount = ""
+                newChargeDay = "1"
+                showChargeDialog = true
+            }) { Text("+ ${stringResource(R.string.alloc_charges)}") }
 
             if (state.accounts.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.alloc_savings))
@@ -556,8 +592,8 @@ fun AllocationScreen(
 
     if (showChargeDialog) {
         AlertDialog(
-            onDismissRequest = { showChargeDialog = false },
-            title = { Text(stringResource(R.string.alloc_charges)) },
+            onDismissRequest = { showChargeDialog = false; editingCharge = null },
+            title = { Text(stringResource(if (editingCharge != null) R.string.common_edit else R.string.alloc_charges)) },
             text = {
                 Column {
                     OutlinedTextField(value = newChargeLabel, onValueChange = { newChargeLabel = it }, label = { Text(stringResource(R.string.common_name)) })
@@ -576,16 +612,19 @@ fun AllocationScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val amount = newChargeAmount.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
-                    viewModel.addCharge(
-                        pid = profileId ?: return@TextButton,
-                        label = newChargeLabel,
-                        amount = amount,
-                        day = newChargeDay.toIntOrNull()?.coerceIn(1, 31) ?: 1,
-                    )
+                    val pid = profileId ?: return@TextButton
+                    val day = newChargeDay.toIntOrNull()?.coerceIn(1, 31) ?: 1
+                    val editing = editingCharge
+                    if (editing != null) {
+                        viewModel.updateCharge(editing.copy(label = newChargeLabel.trim(), amount = amount, dayOfMonth = day))
+                    } else {
+                        viewModel.addCharge(pid = pid, label = newChargeLabel, amount = amount, day = day)
+                    }
+                    editingCharge = null
                     showChargeDialog = false
-                }) { Text(stringResource(R.string.common_add)) }
+                }) { Text(stringResource(if (editingCharge != null) R.string.common_save else R.string.common_add)) }
             },
-            dismissButton = { TextButton(onClick = { showChargeDialog = false }) { Text(stringResource(R.string.common_cancel)) } },
+            dismissButton = { TextButton(onClick = { showChargeDialog = false; editingCharge = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
