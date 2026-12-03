@@ -374,11 +374,12 @@ interface ExpensePostDao {
     suspend fun all(): List<ExpensePostEntity>
 
     @Query(
-        "SELECT CAST(strftime('%Y', epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
-            "CAST(strftime('%m', epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
-            "category, COALESCE(SUM(amount), 0) AS total " +
-            "FROM expense_posts WHERE profileId = :profileId " +
-            "GROUP BY year, month, category ORDER BY year DESC, month DESC"
+        "SELECT CAST(strftime('%Y', t.epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
+            "CAST(strftime('%m', t.epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
+            "p.category AS category, COALESCE(SUM(t.amount), 0) AS total " +
+            "FROM transactions t JOIN expense_posts p ON p.id = t.expensePostId " +
+            "WHERE t.profileId = :profileId AND t.type = 'EXPENSE' " +
+            "GROUP BY year, month, p.category ORDER BY year DESC, month DESC"
     )
     fun observeCategoryTotals(profileId: Long): Flow<List<PostCategoryTotalsRow>>
 }

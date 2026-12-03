@@ -168,8 +168,9 @@ class BudgetsViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, BudgetsUiState())
 
-    fun save(pid: Long, envelope: EnvelopeEntity?, name: String, amount: Cents, archived: Boolean) {
+    fun save(pid: Long, envelope: EnvelopeEntity?, name: String, amount: Cents, archived: Boolean, category: String) {
         viewModelScope.launch {
+            val cat = category.trim().ifBlank { "divers" }
             if (envelope == null) {
                 repo.addEnvelope(
                     EnvelopeEntity(
@@ -177,11 +178,11 @@ class BudgetsViewModel @Inject constructor(
                         name = name,
                         defaultAmount = amount,
                         archived = archived,
-                        category = "divers",
+                        category = cat,
                     )
                 )
             } else {
-                repo.updateEnvelope(envelope.copy(name = name, defaultAmount = amount, archived = archived))
+                repo.updateEnvelope(envelope.copy(name = name, defaultAmount = amount, archived = archived, category = cat))
             }
         }
     }
@@ -213,6 +214,7 @@ fun BudgetsScreen(
     var showDialog by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
+    var categoryText by remember { mutableStateOf("") }
     var archived by remember { mutableStateOf(false) }
     var showTransfer by remember { mutableStateOf(false) }
     var transferFrom by remember { mutableStateOf<Long?>(null) }
@@ -247,6 +249,7 @@ fun BudgetsScreen(
                         editing = null
                         name = ""
                         amountText = ""
+                        categoryText = ""
                         archived = false
                         showDialog = true
                     }) { Text(stringResource(R.string.common_add), maxLines = 1) }
@@ -261,6 +264,7 @@ fun BudgetsScreen(
                     editing = env
                     name = env.name
                     amountText = (env.defaultAmount / 100.0).toString().replace('.', ',')
+                    categoryText = env.category
                     archived = env.archived
                     showDialog = true
                 },
@@ -272,7 +276,7 @@ fun BudgetsScreen(
                     EnvelopeIcon(env.icon, env.colorHex, 36)
                     Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(env.name + if (env.archived) " (${stringResource(R.string.common_archived)})" else "", style = MaterialTheme.typography.bodyLarge)
-                        Text("${stringResource(R.string.common_default_amount)} : ${env.defaultAmount.format(state.currency)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${env.category} · ${stringResource(R.string.common_default_amount)} : ${env.defaultAmount.format(state.currency)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -288,6 +292,7 @@ fun BudgetsScreen(
                         editing = null
                         name = ""
                         amountText = ""
+                        categoryText = ""
                         archived = false
                         showDialog = true
                     }) {
@@ -310,13 +315,19 @@ fun BudgetsScreen(
                         onValueChange = { amountText = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                         label = { Text(stringResource(R.string.common_default_amount)) },
                     )
+                    OutlinedTextField(
+                        value = categoryText,
+                        onValueChange = { categoryText = it },
+                        label = { Text(stringResource(R.string.common_category)) },
+                        singleLine = true,
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val pid = profileId ?: return@TextButton
                     val amount = amountText.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
-                    viewModel.save(pid, editing, name, amount, archived)
+                    viewModel.save(pid, editing, name, amount, archived, categoryText)
                     showDialog = false
                 }) { Text(stringResource(R.string.common_save)) }
             },

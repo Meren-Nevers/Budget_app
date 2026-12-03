@@ -120,7 +120,7 @@ class ExpensePostsViewModel @Inject constructor(
                 monthLabel = d.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + y,
                 posts = monthPosts,
                 categoryTotals = monthCats,
-                monthTotal = monthPosts.sumOf { it.amount },
+                monthTotal = monthCats.sumOf { it.second },
                 assignedMonth = assigned,
             )
         }
