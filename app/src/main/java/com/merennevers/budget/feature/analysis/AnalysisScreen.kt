@@ -326,7 +326,7 @@ fun AnalysisScreen(
             }
         }
         item {
-            SectionTitle(stringResource(R.string.analysis_by_category) + " — " + stringResource(R.string.analysis_vs_prev), modifier = Modifier.padding(horizontal = 16.dp))
+            SectionTitle(stringResource(R.string.analysis_by_post_category) + " — " + stringResource(R.string.analysis_vs_prev), modifier = Modifier.padding(horizontal = 16.dp))
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -374,7 +374,7 @@ fun AnalysisScreen(
             }
         }
         item {
-            SectionTitle(stringResource(R.string.analysis_by_category) + " — 12 mois", modifier = Modifier.padding(horizontal = 16.dp))
+            SectionTitle(stringResource(R.string.analysis_by_post_category) + " — 12 mois", modifier = Modifier.padding(horizontal = 16.dp))
             Card(
                 modifier = Modifier
                     .fillMaxWidth()

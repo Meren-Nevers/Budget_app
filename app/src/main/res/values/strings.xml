@@ -64,6 +64,7 @@
     <string name="analysis_share_image">Partager en image</string>
     <string name="analysis_share_pdf">Exporter en PDF</string>
     <string name="analysis_by_category">Par catégorie</string>
+    <string name="analysis_by_post_category">Par catégorie de poste</string>
     <string name="analysis_monthly_avg">Moyenne mensuelle</string>
 
     <string name="wealth_title">Patrimoine</string>
