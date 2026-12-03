@@ -21,14 +21,21 @@ object XlsxReader {
         val workbookXml = entries["xl/workbook.xml"]?.toString(Charsets.UTF_8) ?: return emptyList()
         val rels = parseRels(entries["xl/_rels/workbook.xml.rels"]?.toString(Charsets.UTF_8) ?: "")
         val sheets = parseWorkbookSheets(workbookXml)
-        return sheets.mapNotNull { (name, rId) ->
-            val target = rels[rId] ?: return@mapNotNull null
-            val path = when {
-                target.startsWith("/") -> target.removePrefix("/")
-                target.startsWith("xl/") -> target
-                else -> "xl/$target"
+        return sheets.mapIndexedNotNull { index, (name, rId) ->
+            var target = rels[rId]
+            if (target == null && rId.isNotBlank()) {
+                target = rels.entries.firstOrNull { it.key.endsWith(rId) }?.value
             }
-            val xml = entries[path]?.toString(Charsets.UTF_8) ?: return@mapNotNull null
+            val path = if (target != null) {
+                when {
+                    target.startsWith("/") -> target.removePrefix("/")
+                    target.startsWith("xl/") -> target
+                    else -> "xl/$target"
+                }
+            } else {
+                "xl/worksheets/sheet${index + 1}.xml"
+            }
+            val xml = entries[path]?.toString(Charsets.UTF_8) ?: return@mapIndexedNotNull null
             name to parseSheet(xml, shared)
         }
     }
@@ -47,7 +54,7 @@ object XlsxReader {
                 val name = p.getAttributeValue(null, "name") ?: ""
                 val rid = p.getAttributeValue(
                     "http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"
-                ) ?: ""
+                ) ?: p.getAttributeValue(null, "r:id") ?: ""
                 out += name to rid
             }
             event = p.next()
