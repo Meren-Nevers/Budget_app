@@ -107,6 +107,19 @@ class ImportExportViewModel @Inject constructor(
         }
     }
 
+    fun exportCsvAll(context: Context, onDone: (Uri?) -> Unit) {
+        viewModelScope.launch {
+            onDone(writeToCache(context, "budget-complet.csv", exportService.exportCsvAll()))
+        }
+    }
+
+    fun exportXlsx(context: Context, onDone: (Uri?) -> Unit) {
+        viewModelScope.launch {
+            val bytes = exportService.exportXlsxBytes()
+            onDone(writeBytesToCache(context, "budget-complet.xlsx", bytes))
+        }
+    }
+
     fun importFile(context: Context, uri: Uri): Pair<ImportPreview, String>? {
         return runCatching {
             val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
@@ -148,6 +161,15 @@ class ImportExportViewModel @Inject constructor(
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
             val file = File(dir, name)
             file.writeText(content)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }
+    }
+
+    private suspend fun writeBytesToCache(context: Context, name: String, bytes: ByteArray): Uri {
+        return withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val file = File(dir, name)
+            file.writeBytes(bytes)
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }
     }
@@ -223,6 +245,20 @@ fun ImportExportScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.io_export_csv)) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { viewModel.exportCsvAll(context) { uri -> uri?.let { share(context, it, "text/csv") } } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.io_export_csv_all)) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            viewModel.exportXlsx(context) { uri ->
+                                uri?.let { share(context, it, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.io_export_xlsx)) }
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = { importLauncher.launch(arrayOf("application/json")) },

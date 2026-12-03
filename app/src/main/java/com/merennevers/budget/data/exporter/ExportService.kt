@@ -243,6 +243,86 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
         db.expensePostDao().deleteAllForProfile(profileId)
     }
 
+    private fun eur(cents: Long): String = String.format(java.util.Locale.US, "%.2f", cents / 100.0)
+    private fun bool(b: Boolean): String = if (b) "oui" else "non"
+    private fun day(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).toString()
+    private fun dateMs(ms: Long): String =
+        java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+
+    suspend fun exportTables(): List<Pair<String, List<List<String>>>> {
+        val out = mutableListOf<Pair<String, List<List<String>>>>()
+        val profiles = db.profileDao().all()
+        val ids = profiles.map { it.id }.toSet()
+        fun <T> keep(list: List<T>, pid: (T) -> Long): List<T> = list.filter { pid(it) in ids }
+
+        out += "profils" to (listOf(listOf("id", "nom", "devise", "créé_le", "pin_défini")) + profiles.map {
+            listOf(it.id.toString(), it.name, it.currency, dateMs(it.createdAt), bool(it.pinHash != null))
+        })
+        out += "paramètres" to (listOf(listOf("profil", "thème", "langue", "sauvegarde_auto", "dossier_export")) +
+            keep(db.settingsDao().all()) { it.profileId }.map {
+                listOf(it.profileId.toString(), it.theme, it.language, bool(it.autoBackup), it.exportDirUri ?: "")
+            })
+        out += "mois" to (listOf(listOf("profil", "année", "mois", "revenus_total", "charges_total", "épargne_prévue", "clôturé")) +
+            keep(db.monthDao().all()) { it.profileId }.map {
+                listOf(it.profileId.toString(), it.year.toString(), it.month.toString(), eur(it.incomeTotal), eur(it.chargeTotal), eur(it.plannedSavings), bool(it.closed))
+            })
+        out += "revenus" to (listOf(listOf("profil", "année", "mois", "libellé", "montant")) +
+            keep(db.incomeDao().all()) { it.profileId }.map {
+                listOf(it.profileId.toString(), it.year.toString(), it.month.toString(), it.label, eur(it.amount))
+            })
+        out += "charges" to (listOf(listOf("profil", "libellé", "montant", "jour")) +
+            keep(db.chargeDao().all()) { it.profileId }.map {
+                listOf(it.profileId.toString(), it.label, eur(it.amount), it.dayOfMonth.toString())
+            })
+        out += "enveloppes" to (listOf(listOf("id", "profil", "nom", "icône", "couleur", "catégorie", "montant_défaut", "archivée", "report", "partagée", "parent_id")) +
+            keep(db.envelopeDao().all()) { it.profileId }.map {
+                listOf(it.id.toString(), it.profileId.toString(), it.name, it.icon, it.colorHex, it.category, eur(it.defaultAmount), bool(it.archived), bool(it.rollover), bool(it.shared), it.parentId?.toString() ?: "")
+            })
+        out += "allocations" to (listOf(listOf("profil", "année", "mois", "enveloppe_id", "montant")) +
+            keep(db.allocationDao().all()) { it.profileId }.map {
+                listOf(it.profileId.toString(), it.year.toString(), it.month.toString(), it.envelopeId.toString(), eur(it.amount))
+            })
+        out += "transferts" to (listOf(listOf("profil", "date", "depuis_enveloppe", "vers_enveloppe", "montant", "note")) +
+            keep(db.transferDao().all()) { it.profileId }.map {
+                listOf(it.profileId.toString(), day(it.epochDay), it.fromEnvelopeId.toString(), it.toEnvelopeId.toString(), eur(it.amount), it.note)
+            })
+        out += "opérations" to (listOf(listOf("date", "montant", "type", "note", "moyen_paiement", "récurrent", "enveloppe_id", "compte_id", "poste_id", "pièce_jointe")) +
+            keep(db.transactionDao().all()) { it.profileId }.sortedBy { it.epochDay }.map {
+                listOf(day(it.epochDay), eur(it.amount), it.type.name, it.note, it.paymentMethod.name, bool(it.recurring), it.envelopeId?.toString() ?: "", it.accountId?.toString() ?: "", it.expensePostId?.toString() ?: "", it.attachmentUri ?: "")
+            })
+        out += "comptes" to (listOf(listOf("id", "profil", "type", "nom", "solde", "taux_annuel_%", "objectif", "échéance", "icône", "couleur")) +
+            keep(db.accountDao().all()) { it.profileId }.map {
+                listOf(it.id.toString(), it.profileId.toString(), it.type.name, it.name, eur(it.balance), it.annualRatePct.toString(), it.goalTarget?.let { t -> eur(t) } ?: "", it.goalDeadlineEpochDay?.let { d -> day(d) } ?: "", it.icon, it.colorHex)
+            })
+        out += "épargne_prévue" to (listOf(listOf("profil", "année", "mois", "compte_id", "montant")) +
+            keep(db.savingsPlanDao().all()) { it.profileId }.map {
+                listOf(it.profileId.toString(), it.year.toString(), it.month.toString(), it.accountId.toString(), eur(it.amount))
+            })
+        out += "postes_dépense" to (listOf(listOf("id", "profil", "date", "libellé", "montant", "catégorie")) +
+            keep(db.expensePostDao().all()) { it.profileId }.map {
+                listOf(it.id.toString(), it.profileId.toString(), day(it.epochDay), it.label, eur(it.amount), it.category)
+            })
+        return out
+    }
+
+    suspend fun exportCsvAll(): String {
+        val sb = StringBuilder()
+        for ((name, rows) in exportTables()) {
+            sb.append("# ").append(name).append("\n")
+            rows.forEach { row ->
+                sb.append(row.joinToString(";") { c -> c.replace(';', ',').replace('\n', ' ').replace('\r', ' ') }).append("\n")
+            }
+            sb.append("\n")
+        }
+        return sb.toString()
+    }
+
+    suspend fun exportXlsxBytes(): ByteArray {
+        val baos = java.io.ByteArrayOutputStream()
+        XlsxWriter.write(exportTables(), baos)
+        return baos.toByteArray()
+    }
+
     fun transactionsToCsv(transactions: List<TransactionEntity>): String {
         val header = "date;montant;type;note;moyen_paiement;recurrent;envelope_id;account_id;poste_id"
         val formatter = DateTimeFormatter.ISO_LOCAL_DATE

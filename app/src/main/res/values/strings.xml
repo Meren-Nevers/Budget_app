@@ -104,6 +104,8 @@
     <string name="io_export_all">Exporter tout l\'appareil</string>
     <string name="io_export_profile">Exporter ce profil seul</string>
     <string name="io_export_csv">Exporter les opérations en CSV</string>
+    <string name="io_export_csv_all">Exporter CSV complet (toutes les données)</string>
+    <string name="io_export_xlsx">Exporter XLSX — toutes les données, une feuille par table (Excel)</string>
     <string name="io_import">Importer un fichier</string>
     <string name="io_preview_contains">Ce fichier contient %1$d mois, %2$d profils, %3$d opérations</string>
     <string name="io_duplicates">Doublons</string>
