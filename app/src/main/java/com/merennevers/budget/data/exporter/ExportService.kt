@@ -342,7 +342,7 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
     private fun gId(m: Map<String, String>, vararg keys: String): Long = g(m, *keys).toLongOrNull() ?: 0L
 
     private fun gCents(m: Map<String, String>, vararg keys: String): Long =
-        g(m, *keys).replace(',', '.').toDoubleOrNull()?.let { roundToLong(it * 100.0) } ?: 0L
+        g(m, *keys).replace(',', '.').toDoubleOrNull()?.let { (it * 100.0).roundToLong() } ?: 0L
 
     private fun gDouble(m: Map<String, String>, vararg keys: String): Double =
         g(m, *keys).replace(',', '.').toDoubleOrNull() ?: 0.0
