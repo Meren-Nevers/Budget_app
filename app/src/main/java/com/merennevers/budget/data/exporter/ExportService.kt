@@ -6,6 +6,7 @@ import com.merennevers.budget.data.db.AllocationEntity
 import com.merennevers.budget.data.db.AppDatabase
 import com.merennevers.budget.data.db.ChargeEntity
 import com.merennevers.budget.data.db.EnvelopeEntity
+import com.merennevers.budget.data.db.ExpensePostEntity
 import com.merennevers.budget.data.db.IncomeEntity
 import com.merennevers.budget.data.db.MonthEntity
 import com.merennevers.budget.data.db.PaymentMethod
@@ -65,6 +66,7 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
             transactions = db.transactionDao().all().filter { it.profileId in ids }.map { it.toDto() },
             accounts = db.accountDao().all().filter { it.profileId in ids }.map { it.toDto() },
             savingsPlans = db.savingsPlanDao().all().filter { it.profileId in ids }.map { it.toDto() },
+            expensePosts = db.expensePostDao().all().filter { it.profileId in ids }.map { it.toDto() },
         )
         val payloadJson = json.encodeToString(payload)
         val checksum = Checksum.sha256Hex(payloadJson)
@@ -181,6 +183,20 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
             val to = envelopeIdMap[t.profileId to t.toEnvelopeId] ?: continue
             db.transferDao().insert(TransferEntity(profileId = pid, epochDay = t.epochDay, fromEnvelopeId = from, toEnvelopeId = to, amount = t.amount, note = t.note))
         }
+        val postIdMap = mutableMapOf<Pair<Long, Long>, Long>()
+        for (p in payload.expensePosts) {
+            val pid = profileIdMap[p.profileId] ?: continue
+            val newId = db.expensePostDao().insert(
+                ExpensePostEntity(
+                    profileId = pid,
+                    epochDay = p.epochDay,
+                    label = p.label,
+                    amount = p.amount,
+                    category = p.category,
+                )
+            )
+            postIdMap[p.profileId to p.id] = newId
+        }
         var importedTransactions = 0
         for (t in payload.transactions) {
             val pid = profileIdMap[t.profileId] ?: continue
@@ -196,6 +212,7 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
                     paymentMethod = runCatching { PaymentMethod.valueOf(t.paymentMethod) }.getOrDefault(PaymentMethod.OTHER),
                     recurring = t.recurring,
                     attachmentUri = null,
+                    expensePostId = t.expensePostId?.let { postIdMap[t.profileId to it] },
                 )
             )
             importedTransactions++
@@ -223,10 +240,11 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
         db.chargeDao().deleteAllForProfile(profileId)
         db.monthDao().deleteAllForProfile(profileId)
         db.accountDao().deleteAllForProfile(profileId)
+        db.expensePostDao().deleteAllForProfile(profileId)
     }
 
     fun transactionsToCsv(transactions: List<TransactionEntity>): String {
-        val header = "date;montant;type;note;moyen_paiement;recurrent;envelope_id;account_id"
+        val header = "date;montant;type;note;moyen_paiement;recurrent;envelope_id;account_id;poste_id"
         val formatter = DateTimeFormatter.ISO_LOCAL_DATE
         val rows = transactions.sortedBy { it.epochDay }.map { t ->
             val date = LocalDate.ofEpochDay(t.epochDay).format(formatter)
@@ -240,6 +258,7 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
                 if (t.recurring) "oui" else "non",
                 t.envelopeId?.toString() ?: "",
                 t.accountId?.toString() ?: "",
+                t.expensePostId?.toString() ?: "",
             ).joinToString(";")
         }
         return (listOf(header) + rows).joinToString("\n") + "\n"
@@ -253,7 +272,8 @@ class ExportService @Inject constructor(private val db: AppDatabase) {
     private fun EnvelopeEntity.toDto() = EnvelopeDto(id, profileId, name, icon, colorHex, category, defaultAmount, archived, rollover, shared, parentId)
     private fun AllocationEntity.toDto() = AllocationDto(profileId, year, month, envelopeId, amount)
     private fun TransferEntity.toDto() = TransferDto(profileId, epochDay, fromEnvelopeId, toEnvelopeId, amount, note)
-    private fun TransactionEntity.toDto() = TransactionDto(profileId, epochDay, amount, type.name, envelopeId, accountId, note, paymentMethod.name, recurring, attachmentUri)
+    private fun TransactionEntity.toDto() = TransactionDto(profileId, epochDay, amount, type.name, envelopeId, accountId, note, paymentMethod.name, recurring, attachmentUri, expensePostId)
     private fun AccountEntity.toDto() = AccountDto(id, profileId, type.name, name, balance, annualRatePct, goalTarget, goalDeadlineEpochDay, icon, colorHex)
     private fun com.merennevers.budget.data.db.SavingsPlanEntity.toDto() = SavingsPlanDto(profileId, year, month, accountId, amount)
+    private fun ExpensePostEntity.toDto() = ExpensePostDto(id, profileId, epochDay, label, amount, category)
 }

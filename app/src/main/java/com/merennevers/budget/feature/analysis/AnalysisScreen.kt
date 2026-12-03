@@ -40,6 +40,8 @@ import com.merennevers.budget.R
 import com.merennevers.budget.data.db.MonthEntity
 import com.merennevers.budget.data.db.MonthTotalsRow
 import com.merennevers.budget.data.db.CategoryTotalsRow
+import com.merennevers.budget.data.db.ExpensePostEntity
+import com.merennevers.budget.data.db.PostTxTotalsRow
 import com.merennevers.budget.data.prefs.AppPreferences
 import com.merennevers.budget.data.repository.BudgetRepository
 import com.merennevers.budget.domain.BudgetMath
@@ -78,6 +80,7 @@ data class AnalysisUiState(
     val vsN1: PeriodComparison? = null,
     val yearly: YearComparison? = null,
     val categoryBars: List<Triple<String, Float, Float>> = emptyList(),
+    val postBars: List<Triple<String, Float, Float>> = emptyList(),
     val stackedSeries: Map<String, List<Float>> = emptyMap(),
     val stackedLabels: List<String> = emptyList(),
     val bestMonthLabel: String = "—",
@@ -107,6 +110,8 @@ class AnalysisViewModel @Inject constructor(
             repo.allTotals(pid),
             repo.categoryTotals(pid),
             selectedMonth,
+            repo.expensePosts(pid),
+            repo.expensePostTxTotals(pid),
         ) { values ->
             val currency = values[0] as String
             @Suppress("UNCHECKED_CAST")
@@ -116,8 +121,12 @@ class AnalysisViewModel @Inject constructor(
             @Suppress("UNCHECKED_CAST")
             val categories = values[3] as List<CategoryTotalsRow>
             val selection = values[4] as Pair<Int, Int>
+            @Suppress("UNCHECKED_CAST")
+            val posts = values[5] as List<ExpensePostEntity>
+            @Suppress("UNCHECKED_CAST")
+            val postTotals = values[6] as List<PostTxTotalsRow>
             selectedMonth.value = selection
-            buildState(pid, currency, months, totals, categories)
+            buildState(pid, currency, months, totals, categories, posts, postTotals)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AnalysisUiState())
 
@@ -127,6 +136,8 @@ class AnalysisViewModel @Inject constructor(
         months: List<MonthEntity>,
         totals: List<MonthTotalsRow>,
         categories: List<CategoryTotalsRow>,
+        posts: List<ExpensePostEntity>,
+        postTxTotals: List<PostTxTotalsRow>,
     ): AnalysisUiState {
         val monthMap = months.associateBy { it.year to it.month }
         val allMonths = totals.map { row ->
@@ -184,6 +195,22 @@ class AnalysisViewModel @Inject constructor(
             .sortedByDescending { it.second }
             .take(6)
 
+        val postName = posts.associate { it.id to it.label }
+        fun postTotalsFor(y: Int, m: Int) =
+            postTxTotals.filter { it.year == y && it.month == m }.associate { it.postId to it.total }
+        val curPosts = postTotalsFor(selYear, selMonth)
+        val prevPosts = postTotalsFor(prev.year, prev.monthValue)
+        val postBars = (curPosts.keys + prevPosts.keys)
+            .map { postId ->
+                Triple(
+                    postName[postId] ?: "?",
+                    (curPosts[postId] ?: 0L).toFloat(),
+                    (prevPosts[postId] ?: 0L).toFloat(),
+                )
+            }
+            .sortedByDescending { it.second }
+            .take(6)
+
         val last12 = allMonths.takeLast(12)
         val stacked = last12.firstOrNull()?.byCategory?.keys?.union(last12.flatMap { it.byCategory.keys })?.toList() ?: emptyList()
         val series = stacked.associateWith { cat -> last12.map { (it.byCategory[cat] ?: 0L).toFloat() } }
@@ -200,6 +227,7 @@ class AnalysisViewModel @Inject constructor(
             vsN1 = vsN1,
             yearly = yearly,
             categoryBars = catBars,
+            postBars = postBars,
             stackedSeries = series,
             stackedLabels = labels12,
             bestMonthLabel = label(best),
@@ -317,6 +345,31 @@ fun AnalysisScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+        if (state.postBars.isNotEmpty()) {
+            item {
+                SectionTitle(stringResource(R.string.posts_title) + " — " + stringResource(R.string.analysis_vs_prev), modifier = Modifier.padding(horizontal = 16.dp))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        ComparisonBars(
+                            data = state.postBars,
+                            colorA = MaterialTheme.colorScheme.secondary,
+                            colorB = MaterialTheme.colorScheme.tertiary,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "■ ${state.monthLabel}   ■ M-1",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

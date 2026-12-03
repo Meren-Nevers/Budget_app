@@ -57,25 +57,27 @@ class QuickAddWidget : GlanceAppWidget() {
                 }
                 val crypto = CryptoManager(context)
                 val passphrase = crypto.getOrCreateDbPassphrase()
-                val db = Room.databaseBuilder(context, AppDatabase::class.java, "budget.db")
-                    .openHelperFactory(SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8)))
-                    .addMigrations(AppDatabase.MIGRATION_1_2)
-                    .build()
-                try {
-                    val repo = BudgetRepository(db)
-                    val currency = prefs.currency.first()
-                    val now = LocalDate.now()
-                    val month = repo.monthSnapshot(pid, now.year, now.monthValue)
-                    val totals = repo.monthTotalsSnapshot(pid, now.year, now.monthValue)
-                    val remaining = com.merennevers.budget.domain.BudgetMath.remainingToAllocate(
-                        month?.incomeTotal ?: 0L,
-                        month?.chargeTotal ?: 0L,
-                        month?.plannedSavings ?: 0L,
-                    ) - totals.expenses
-                    WidgetData(remaining.format(currency), currency)
-                } finally {
-                    db.close()
-                }
+                runCatching {
+                    val db = Room.databaseBuilder(context, AppDatabase::class.java, "budget.db")
+                        .openHelperFactory(SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8)))
+                        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+                        .build()
+                    try {
+                        val repo = BudgetRepository(db)
+                        val currency = prefs.currency.first()
+                        val now = LocalDate.now()
+                        val month = repo.monthSnapshot(pid, now.year, now.monthValue)
+                        val totals = repo.monthTotalsSnapshot(pid, now.year, now.monthValue)
+                        val remaining = com.merennevers.budget.domain.BudgetMath.remainingToAllocate(
+                            month?.incomeTotal ?: 0L,
+                            month?.chargeTotal ?: 0L,
+                            month?.plannedSavings ?: 0L,
+                        ) - totals.expenses
+                        WidgetData(remaining.format(currency), currency)
+                    } finally {
+                        db.close()
+                    }
+                }.getOrElse { WidgetData(remainingLabel = "—", currency = "EUR") }
             }
         }
         provideContent {

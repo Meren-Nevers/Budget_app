@@ -294,6 +294,15 @@ interface TransactionDao {
     fun observeCategoryTotals(profileId: Long): Flow<List<CategoryTotalsRow>>
 
     @Query(
+        "SELECT CAST(strftime('%Y', epochDay * 86400, 'unixepoch') AS INTEGER) AS year, " +
+            "CAST(strftime('%m', epochDay * 86400, 'unixepoch') AS INTEGER) AS month, " +
+            "expensePostId AS postId, COALESCE(SUM(amount), 0) AS total " +
+            "FROM transactions WHERE profileId = :profileId AND type = 'EXPENSE' AND expensePostId IS NOT NULL " +
+            "GROUP BY year, month, postId ORDER BY year DESC, month DESC"
+    )
+    fun observePostTxTotals(profileId: Long): Flow<List<PostTxTotalsRow>>
+
+    @Query(
         "SELECT * FROM transactions WHERE profileId = :profileId AND accountId = :accountId " +
             "ORDER BY epochDay DESC, id DESC"
     )
@@ -338,6 +347,8 @@ interface SavingsPlanDao {
 }
 
 data class PostCategoryTotalsRow(val year: Int, val month: Int, val category: String, val total: Long)
+
+data class PostTxTotalsRow(val year: Int, val month: Int, val postId: Long, val total: Long)
 
 @Dao
 interface ExpensePostDao {

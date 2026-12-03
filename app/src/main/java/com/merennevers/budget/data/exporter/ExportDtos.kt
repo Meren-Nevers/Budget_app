@@ -27,10 +27,14 @@ data class ExportPayload(
     val transactions: List<TransactionDto> = emptyList(),
     val accounts: List<AccountDto> = emptyList(),
     val savingsPlans: List<SavingsPlanDto> = emptyList(),
+    val expensePosts: List<ExpensePostDto> = emptyList(),
 )
 
 @Serializable
 data class SavingsPlanDto(val profileId: Long, val year: Int, val month: Int, val accountId: Long, val amount: Long)
+
+@Serializable
+data class ExpensePostDto(val id: Long, val profileId: Long, val epochDay: Long, val label: String, val amount: Long, val category: String)
 
 @Serializable
 data class ProfileDto(
@@ -100,6 +104,7 @@ data class TransactionDto(
     val paymentMethod: String,
     val recurring: Boolean,
     val attachmentUri: String?,
+    val expensePostId: Long? = null,
 )
 
 @Serializable

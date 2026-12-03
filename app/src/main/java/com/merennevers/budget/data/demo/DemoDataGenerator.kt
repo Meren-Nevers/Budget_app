@@ -6,6 +6,7 @@ import com.merennevers.budget.data.db.AllocationEntity
 import com.merennevers.budget.data.db.AppDatabase
 import com.merennevers.budget.data.db.ChargeEntity
 import com.merennevers.budget.data.db.EnvelopeEntity
+import com.merennevers.budget.data.db.ExpensePostEntity
 import com.merennevers.budget.data.db.IncomeEntity
 import com.merennevers.budget.data.db.MonthEntity
 import com.merennevers.budget.data.db.PaymentMethod
@@ -102,6 +103,13 @@ object DemoDataGenerator {
 
         val firstMonth = anchor.minusMonths(13).withDayOfMonth(1)
 
+        val postIds = mutableMapOf<String, Long>()
+        listOf("Courses" to "Alimentation", "Restaurants" to "Loisirs", "Loisirs" to "Loisirs", "Transport" to "Déplacements", "Santé" to "Santé", "Habits" to "Habillement", "Voyages" to "Voyages").forEach { (label, cat) ->
+            postIds[label] = db.expensePostDao().insert(
+                ExpensePostEntity(profileId = profileId, epochDay = anchor.withDayOfMonth(1).toEpochDay(), label = label, amount = 0L, category = cat)
+            )
+        }
+
         for (i in 0..13) {
             val monthStart = firstMonth.plusMonths(i.toLong())
             val year = monthStart.year
@@ -166,6 +174,7 @@ object DemoDataGenerator {
                                 envelopeId = envelopeIds[spec.name],
                                 note = spec.notes[random.nextInt(spec.notes.size)],
                                 paymentMethod = if (random.nextBoolean()) PaymentMethod.CARD else PaymentMethod.CASH,
+                                expensePostId = postIds[spec.name],
                             )
                         )
                     }

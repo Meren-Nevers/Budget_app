@@ -200,6 +200,9 @@ class BudgetRepository @Inject constructor(private val db: AppDatabase) {
     fun expensePostCategoryTotals(profileId: Long): Flow<List<com.merennevers.budget.data.db.PostCategoryTotalsRow>> =
         db.expensePostDao().observeCategoryTotals(profileId)
 
+    fun expensePostTxTotals(profileId: Long): Flow<List<com.merennevers.budget.data.db.PostTxTotalsRow>> =
+        db.transactionDao().observePostTxTotals(profileId)
+
     suspend fun addExpensePost(post: ExpensePostEntity): Long = db.expensePostDao().insert(post)
 
     suspend fun deleteExpensePost(post: ExpensePostEntity) = db.expensePostDao().delete(post)

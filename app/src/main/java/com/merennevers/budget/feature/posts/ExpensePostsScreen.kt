@@ -77,6 +77,7 @@ data class ExpensePostsUiState(
     val posts: List<ExpensePostEntity> = emptyList(),
     val categoryTotals: List<Pair<String, Cents>> = emptyList(),
     val monthTotal: Cents = 0L,
+    val assignedMonth: Map<Long, Cents> = emptyMap(),
 )
 
 @HiltViewModel
@@ -97,7 +98,8 @@ class ExpensePostsViewModel @Inject constructor(
             selected,
             repo.expensePosts(pid),
             repo.expensePostCategoryTotals(pid),
-        ) { c, ym, posts, cats ->
+            repo.expensePostTxTotals(pid),
+        ) { c, ym, posts, cats, txTotals ->
             val (y, m) = ym
             val monthPosts = posts.filter { post ->
                 val d = LocalDate.ofEpochDay(post.epochDay)
@@ -107,6 +109,9 @@ class ExpensePostsViewModel @Inject constructor(
                 .filter { it.year == y && it.month == m }
                 .sortedByDescending { it.total }
                 .map { it.category to it.total }
+            val assigned = txTotals
+                .filter { it.year == y && it.month == m }
+                .associate { it.postId to it.total }
             val d = LocalDate.of(y, m, 1)
             ExpensePostsUiState(
                 currency = c,
@@ -116,6 +121,7 @@ class ExpensePostsViewModel @Inject constructor(
                 posts = monthPosts,
                 categoryTotals = monthCats,
                 monthTotal = monthPosts.sumOf { it.amount },
+                assignedMonth = assigned,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ExpensePostsUiState())
@@ -233,10 +239,17 @@ fun ExpensePostsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(post.label, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = LocalDate.ofEpochDay(post.epochDay).toString() + " \u00b7 " + post.category,
+                            text = LocalDate.ofEpochDay(post.epochDay).toString() + " · " + post.category,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        state.assignedMonth[post.id]?.let { assigned ->
+                            Text(
+                                text = stringResource(R.string.posts_assigned_month, assigned.format(state.currency)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -291,7 +304,7 @@ fun ExpensePostsScreen(
                     OutlinedTextField(
                         value = amountText,
                         onValueChange = { amountText = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                        label = { Text("${stringResource(R.string.common_amount)} (${state.currency})") },
+                        label = { Text(stringResource(R.string.posts_amount_optional)) },
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -312,8 +325,8 @@ fun ExpensePostsScreen(
                 TextButton(onClick = {
                     val pid = profileId ?: return@TextButton
                     val amount = amountText.replace(',', '.').toDoubleOrNull()?.let { euros(it) } ?: 0L
-                    if (label.isNotBlank() && amount > 0) {
-                        viewModel.addPost(pid, label.trim(), amount, selectedDate.toEpochDay(), category.trim())
+                    if (label.isNotBlank()) {
+                        viewModel.addPost(pid, label.trim(), amount.coerceAtLeast(0L), selectedDate.toEpochDay(), category.trim())
                         showDialog = false
                     }
                 }) { Text(stringResource(R.string.common_add)) }

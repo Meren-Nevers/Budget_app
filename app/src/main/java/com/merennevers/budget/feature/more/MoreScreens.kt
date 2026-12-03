@@ -48,6 +48,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merennevers.budget.R
 import com.merennevers.budget.data.db.EnvelopeEntity
+import com.merennevers.budget.data.db.ExpensePostEntity
 import com.merennevers.budget.data.db.TransactionEntity
 import com.merennevers.budget.data.db.TransferEntity
 import com.merennevers.budget.data.prefs.AppPreferences
@@ -372,6 +373,7 @@ data class TransactionsUiState(
     val month: Int = 0,
     val transactions: List<TransactionEntity> = emptyList(),
     val envelopes: List<EnvelopeEntity> = emptyList(),
+    val posts: List<ExpensePostEntity> = emptyList(),
 )
 
 @HiltViewModel
@@ -395,7 +397,8 @@ class TransactionsViewModel @Inject constructor(
             .flatMapLatest { (c, ym, env) ->
                 kotlinx.coroutines.flow.combine(
                     repo.transactionsOfMonth(pid!!, ym.first, ym.second),
-                ) { t -> TransactionsUiState(currency = c as String, year = ym.first, month = ym.second, transactions = t[0] as List<TransactionEntity>, envelopes = env as List<EnvelopeEntity>) }
+                    repo.expensePosts(pid),
+                ) { values -> TransactionsUiState(currency = c as String, year = ym.first, month = ym.second, transactions = values[0] as List<TransactionEntity>, envelopes = env as List<EnvelopeEntity>, posts = values[1] as List<ExpensePostEntity>) }
                     .map { state ->
                         val d = LocalDate.of(state.year, state.month, 1)
                         state.copy(monthLabel = d.month.getDisplayName(TextStyle.FULL, Locale.FRANCE).replaceFirstChar { it.uppercaseChar() } + " " + d.year)
@@ -445,6 +448,7 @@ fun TransactionsScreen(
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     val envelopeName = remember(state.envelopes) { state.envelopes.associate { it.id to it.name } }
+    val postName = remember(state.posts) { state.posts.associate { it.id to it.label } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -480,6 +484,7 @@ fun TransactionsScreen(
         val list = if (query.isBlank()) state.transactions else searchResults
         items(list, key = { it.id }) { tx ->
             val label = tx.envelopeId?.let { envelopeName[it] } ?: tx.note.ifBlank { "—" }
+            val postLabel = tx.expensePostId?.let { postName[it] }
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
                 shape = RoundedCornerShape(12.dp),
@@ -492,7 +497,9 @@ fun TransactionsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(label, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = LocalDate.ofEpochDay(tx.epochDay).toString() + if (tx.note.isNotBlank() && tx.envelopeId != null) " · ${tx.note}" else "",
+                            text = LocalDate.ofEpochDay(tx.epochDay).toString() +
+                                (if (tx.note.isNotBlank() && tx.envelopeId != null) " · ${tx.note}" else "") +
+                                (if (postLabel != null) " · " + stringResource(R.string.tx_post_label, postLabel) else ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
