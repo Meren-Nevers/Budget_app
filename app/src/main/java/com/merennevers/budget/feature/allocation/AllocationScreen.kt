@@ -178,6 +178,10 @@ class AllocationViewModel @Inject constructor(
         viewModelScope.launch { repo.addCharge(ChargeEntity(profileId = pid, label = label, amount = amount, dayOfMonth = day)) }
     }
 
+    fun deleteCharge(charge: ChargeEntity) {
+        viewModelScope.launch { repo.deleteCharge(charge) }
+    }
+
     fun validate(
         pid: Long,
         year: Int,
@@ -337,7 +341,10 @@ fun AllocationScreen(
             state.charges.forEach { charge ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${charge.label} · j ${charge.dayOfMonth}", style = MaterialTheme.typography.bodyMedium)
-                    Text(charge.amount.format(state.currency), style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(charge.amount.format(state.currency), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { viewModel.deleteCharge(charge) }) { Text(stringResource(R.string.common_delete)) }
+                    }
                 }
             }
             TextButton(onClick = { showChargeDialog = true }) { Text("+ ${stringResource(R.string.alloc_charges)}") }

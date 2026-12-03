@@ -126,6 +126,12 @@ fun AppNav(
                         icon = { Icon(Icons.Default.Analytics, contentDescription = stringResource(R.string.tab_analysis)) },
                         label = { Text(stringResource(R.string.tab_analysis)) },
                     )
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.WEALTH,
+                        onClick = { navigateToTab(Routes.WEALTH) },
+                        icon = { Icon(Icons.Default.Savings, contentDescription = stringResource(R.string.tab_wealth)) },
+                        label = { Text(stringResource(R.string.tab_wealth)) },
+                    )
                     Spacer(modifier = Modifier.weight(1f))
                     NavigationBarItem(
                         selected = currentRoute == Routes.MORE,

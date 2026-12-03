@@ -5,6 +5,7 @@
     <string name="tab_home">Accueil</string>
     <string name="tab_analysis">Analyse</string>
     <string name="tab_more">Plus</string>
+    <string name="tab_wealth">Patrimoine</string>
     <string name="quick_add">Saisie rapide</string>
 
     <string name="home_remaining_to_live">Reste à vivre</string>
